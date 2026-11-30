@@ -1,6 +1,6 @@
 {
   "v": 4,
-  "updatedAt": "2026-11-30T23:36:13.915Z",
+  "updatedAt": "2026-11-30T23:45:42.346Z",
   "customCards": [
     {
       "id": "custom-1795486052823",
@@ -86,7 +86,12 @@
       "url": "https://www.kdocs.cn/l/cqKHadq5i7sd"
     }
   ],
-  "lineExtraMonths": [],
+  "lineExtraMonths": [
+    {
+      "name": "12",
+      "url": "https://www.kdocs.cn/l/cdgE1M9mneyd"
+    }
+  ],
   "fullExtraMonths": [],
   "defaultMonths": {
     "warehouse": {
@@ -94,8 +99,8 @@
       "url": "https://www.kdocs.cn/l/cqKHadq5i7sd"
     },
     "line": {
-      "name": "十一月份",
-      "url": "https://www.kdocs.cn/l/cenQA3qvwL1K"
+      "name": "12",
+      "url": "https://www.kdocs.cn/l/cdgE1M9mneyd"
     },
     "speed": {
       "name": "十一月份",
