@@ -4037,7 +4037,246 @@ body {
 #wxtoolbox-page .wxb-steps { margin: 16px 0 18px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
 #wxtoolbox-page .wxb-step { display: flex; gap: 10px; align-items: flex-start; background: #f8fafc; border: 1px solid #eef2f7; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #1e293b; line-height: 1.55; }
 #wxtoolbox-page .wxb-step b { flex: none; width: 20px; height: 20px; border-radius: 50%; background: #2563eb; color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+#wxtoolbox-page .wxb-dl2 { width: 100%; height: 42px; margin-top: 10px; border-radius: 21px; font-size: 13.5px; }
 </style>
+<script type="text/plain" id="wx-proxy-bat">
+@echo off
+setlocal
+set "SELF=%~f0"
+set "PS1=%TEMP%\wx-proxy.ps1"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$m=('#__'+'WX_PS_BEGIN__');$t=[IO.File]::ReadAllText($env:SELF,[Text.Encoding]::UTF8);$k=$t.IndexOf($m);if($k -lt 0){exit 1};[IO.File]::WriteAllText($env:PS1,$t.Substring($k),[Text.UTF8Encoding]::new($true))"
+if errorlevel 1 (echo. & echo [ERROR] extract script failed. & pause & exit /b 1)
+where pwsh >nul 2>nul
+if %errorlevel%==0 (
+  pwsh -NoProfile -ExecutionPolicy Bypass -File "%PS1%"
+) else (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%PS1%"
+)
+echo.
+pause
+exit /b
+#__WX_PS_BEGIN__
+# 威狮本地登录代理（小东控制台 -> 威狮系统 的登录中转）
+#   只监听本机 127.0.0.1:16222，转发到 http://120.77.151.112:16321
+#   会话 cookie 只放在本进程内存里，关掉窗口即退出登录
+# 用法：双击同目录下的「启动威狮代理.bat」，保持黑窗口开着
+
+param(
+  [int]$Port = 16222,
+  [string]$WxBase = 'http://120.77.151.112:16321'
+)
+
+$ErrorActionPreference = 'Stop'
+
+# Windows PowerShell 5.1 默认不加载 System.Net.Http，这里手动加载（pwsh 7 也兼容）
+try { Add-Type -AssemblyName System.Net.Http -ErrorAction Stop } catch {}
+try { Add-Type -AssemblyName System.Net.Http.WebRequest -ErrorAction SilentlyContinue } catch {}
+try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
+
+$listener = [System.Net.HttpListener]::new()
+$listener.Prefixes.Add("http://127.0.0.1:$Port/")
+try {
+  $listener.Start()
+} catch {
+  Write-Host ""
+  Write-Host "  [!] 端口 $Port 已被占用：威狮代理可能已经在运行了。" -ForegroundColor Yellow
+  Write-Host "      回到小东控制台点一下「重试连接」即可；要重启请先关掉旧的代理窗口。" -ForegroundColor Yellow
+  Write-Host ""
+  Start-Sleep -Seconds 6
+  exit 0
+}
+$listener.IgnoreWriteExceptions = $true
+
+# 会话：cookie 装在 CookieContainer 里，只在内存
+$handler = [System.Net.Http.HttpClientHandler]::new()
+$handler.UseCookies = $true
+$handler.CookieContainer = [System.Net.CookieContainer]::new()
+$handler.AllowAutoRedirect = $false
+try { $handler.AutomaticDecompression = [System.Net.DecompressionMethods]::All } catch { try { $handler.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate } catch {} }
+$client = [System.Net.Http.HttpClient]::new($handler)
+$client.Timeout = [TimeSpan]::FromSeconds(180)
+
+$state = @{ loggedIn = $false; name = ''; code = '' }
+
+function Get-ReqBytes([System.Net.HttpListenerContext]$ctx) {
+  $ms = [System.IO.MemoryStream]::new()
+  try { $ctx.Request.InputStream.CopyTo($ms) } catch {}
+  return , $ms.ToArray()
+}
+
+function Add-CorsHeaders($resp) {
+  $resp.Headers['Access-Control-Allow-Origin'] = '*'
+  $resp.Headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+  $resp.Headers['Access-Control-Allow-Headers'] = 'Content-Type, X-Requested-With, Accept'
+  $resp.Headers['Access-Control-Max-Age'] = '600'
+  # 应付 Chromium 的 Private Network Access 预检（公网页面访问本机回环地址）
+  try { $resp.Headers['Access-Control-Allow-Private-Network'] = 'true' } catch {}
+  $resp.Headers['Cache-Control'] = 'no-store'
+}
+
+function Write-Resp($ctx, [int]$code, [byte[]]$bytes, [string]$ctype) {
+  $r = $ctx.Response
+  $r.StatusCode = $code
+  if ($ctype) { $r.ContentType = $ctype }
+  Add-CorsHeaders $r
+  if ($null -eq $bytes) { $bytes = [byte[]]@() }
+  $r.ContentLength64 = $bytes.Length
+  if ($bytes.Length -gt 0) { try { $r.OutputStream.Write($bytes, 0, $bytes.Length) } catch {} }
+  try { $r.OutputStream.Close() } catch {}
+  try { $r.Close() } catch {}
+}
+
+function Write-Json($ctx, [int]$code, $obj) {
+  $json = ($obj | ConvertTo-Json -Compress -Depth 6)
+  Write-Resp $ctx $code ([System.Text.Encoding]::UTF8.GetBytes($json)) 'application/json; charset=utf-8'
+}
+
+function Send-Wx([string]$method, [string]$pathQuery, [byte[]]$body, [string]$ctype, [bool]$xrw) {
+  $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($method), ($WxBase + $pathQuery))
+  if ($null -ne $body -and $body.Length -gt 0) {
+    $bc = [System.Net.Http.ByteArrayContent]::new($body)
+    if ($ctype) { [void]$bc.Headers.TryAddWithoutValidation('Content-Type', $ctype) }
+    $req.Content = $bc
+  }
+  if ($xrw) { [void]$req.Headers.TryAddWithoutValidation('X-Requested-With', 'XMLHttpRequest') }
+  [void]$req.Headers.TryAddWithoutValidation('Accept', '*/*')
+  $resp = $client.SendAsync($req, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult()
+  $bytes = $resp.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
+  $ct = ''
+  if ($resp.Content.Headers.ContentType) { $ct = $resp.Content.Headers.ContentType.ToString() }
+  $st = [int]$resp.StatusCode
+  $resp.Dispose()
+  $req.Dispose()
+  return @{ Status = $st; Bytes = $bytes; ContentType = $ct }
+}
+
+Write-Host ""
+Write-Host "==================================================" -ForegroundColor Cyan
+Write-Host "  威狮本地登录代理 已启动" -ForegroundColor Cyan
+Write-Host "  监听：http://127.0.0.1:$Port"
+Write-Host "  转发：$WxBase"
+Write-Host "  保持本窗口开着；按 Ctrl+C 或关闭窗口即停止" -ForegroundColor DarkGray
+Write-Host "==================================================" -ForegroundColor Cyan
+Write-Host ""
+
+while ($listener.IsListening) {
+  $ctx = $null
+  try { $ctx = $listener.GetContext() } catch { break }
+  try {
+    $path = $ctx.Request.Url.AbsolutePath
+    $raw = $ctx.Request.RawUrl
+    $method = $ctx.Request.HttpMethod
+
+    if ($method -eq 'OPTIONS') { Write-Resp $ctx 204 $null ''; continue }
+
+    if ($path -eq '/__wx/ping') {
+      Write-Json $ctx 200 @{ ok = $true; app = 'wx-proxy'; port = $Port }
+      continue
+    }
+
+    if ($path -eq '/__wx/status') {
+      Write-Json $ctx 200 @{ ok = $true; loggedIn = [bool]$state.loggedIn; name = [string]$state.name; code = [string]$state.code }
+      continue
+    }
+
+    if ($path -eq '/__wx/logout') {
+      try { $handler.CookieContainer = [System.Net.CookieContainer]::new() } catch {}
+      $state.loggedIn = $false; $state.name = ''; $state.code = ''
+      Write-Json $ctx 200 @{ ok = $true }
+      continue
+    }
+
+    if ($path -eq '/__wx/captcha') {
+      $q = $ctx.Request.Url.Query
+      if (-not $q) { $q = '?ts=' + [DateTimeOffset]::Now.ToUnixTimeMilliseconds() }
+      $r = Send-Wx 'GET' ('/validateCode/code' + $q) $null $null $false
+      $ct2 = $r.ContentType
+      if (-not $ct2) { $ct2 = 'image/jpeg' }
+      Write-Resp $ctx 200 $r.Bytes $ct2
+      continue
+    }
+
+    if ($path -eq '/__wx/login' -and $method -eq 'POST') {
+      $bodyTxt = [System.Text.Encoding]::UTF8.GetString((Get-ReqBytes $ctx))
+      $u = ''; $p = ''; $v = ''
+      if ($bodyTxt.TrimStart().StartsWith('{')) {
+        try {
+          $o = $bodyTxt | ConvertFrom-Json
+          $u = [string]$o.username; $p = [string]$o.password; $v = [string]$o.validateCode
+        } catch {}
+      } else {
+        foreach ($kv in $bodyTxt.Split('&')) {
+          $idx = $kv.IndexOf('='); if ($idx -lt 0) { continue }
+          $k = [System.Uri]::UnescapeDataString($kv.Substring(0, $idx))
+          $val = [System.Uri]::UnescapeDataString($kv.Substring($idx + 1).Replace('+', ' '))
+          if ($k -eq 'username') { $u = $val }
+          elseif ($k -eq 'password') { $p = $val }
+          elseif ($k -eq 'validateCode') { $v = $val }
+        }
+      }
+      if (-not $u -or -not $p) {
+        Write-Json $ctx 200 @{ ok = $true; success = $false; message = '请填写账号和密码'; needCaptcha = $false }
+        continue
+      }
+      $form = 'username=' + [System.Uri]::EscapeDataString($u) + '&password=' + [System.Uri]::EscapeDataString($p) + '&validateCode=' + [System.Uri]::EscapeDataString($v)
+      $r = Send-Wx 'POST' '/system/login' ([System.Text.Encoding]::UTF8.GetBytes($form)) 'application/x-www-form-urlencoded; charset=UTF-8' $true
+      $txt = [System.Text.Encoding]::UTF8.GetString($r.Bytes)
+      $j = $null
+      try { $j = $txt | ConvertFrom-Json } catch {}
+      if ($j -and $j.success) {
+        $name = ''
+        try {
+          if ($j.result) {
+            if ($j.result.loginEmpName) { $name = [string]$j.result.loginEmpName }
+            elseif ($j.result.loginUserName) { $name = [string]$j.result.loginUserName }
+          }
+        } catch {}
+        if (-not $name) { $name = $u }
+        $code = ''
+        try { if ($j.result -and $j.result.loginEmpCode) { $code = [string]$j.result.loginEmpCode } } catch {}
+        $state.loggedIn = $true; $state.name = $name; $state.code = $code
+        Write-Host ("  [{0}] 登录成功：{1}" -f (Get-Date -Format 'HH:mm:ss'), $name) -ForegroundColor Green
+        Write-Json $ctx 200 @{ ok = $true; success = $true; name = $name; code = $code; needCaptcha = $false }
+      } else {
+        $msg = '登录失败，请检查账号密码'
+        if ($j -and $j.message) { $msg = ([string]$j.message).Trim() }
+        $needCaptcha = $false
+        try {
+          $lp = Send-Wx 'GET' '/system/login' $null $null $false
+          $lpHtml = [System.Text.Encoding]::UTF8.GetString($lp.Bytes)
+          if ($lpHtml -match 'id="isLoginUnusual"\s+value=''true''') { $needCaptcha = $true }
+        } catch {}
+        $state.loggedIn = $false
+        Write-Host ("  [{0}] 登录未成功：{1}" -f (Get-Date -Format 'HH:mm:ss'), $msg) -ForegroundColor Yellow
+        Write-Json $ctx 200 @{ ok = $true; success = $false; message = $msg; needCaptcha = $needCaptcha }
+      }
+      continue
+    }
+
+    # ---- 其余所有请求原样转发到威狮系统 ----
+    $reqBody = Get-ReqBytes $ctx
+    $ct = [string]$ctx.Request.ContentType
+    $xrw = ($ctx.Request.Headers['X-Requested-With'] -eq 'XMLHttpRequest')
+    $r = Send-Wx $method $raw $reqBody $ct $xrw
+
+    # 未登录时：GET 会 302 跳登录页；POST 数据接口则返回 200 + 空包（威狮就是这么设计的）
+    $isApi = $raw.StartsWith('/dataQuery') -or $raw.StartsWith('/dataOperation')
+    $unauth = ($r.Status -in 301, 302, 303, 307, 308) -or ($isApi -and $r.Status -eq 200 -and $r.Bytes.Length -eq 0)
+    if ($unauth) {
+      # 威狮要求重新登录
+      $state.loggedIn = $false
+      Write-Json $ctx 401 @{ success = $false; needLogin = $true; message = '威狮登录已失效，请重新登录' }
+      continue
+    }
+
+    Write-Host ("  [{0}] {1} {2} -> {3}" -f (Get-Date -Format 'HH:mm:ss'), $method, ($raw.Split('?')[0]), $r.Status) -ForegroundColor DarkGray
+    Write-Resp $ctx $r.Status $r.Bytes $r.ContentType
+  } catch {
+    try { Write-Json $ctx 502 @{ success = $false; message = ('本地代理转发失败：' + $_.Exception.Message) } } catch {}
+  }
+}
+</script>
+
 <div id="wxtoolbox-page" class="page" style="display:none; overflow:hidden; height:100%; background:#f4f6fb;">
   <div id="wxb-root">
     <div class="wxb-bar">
@@ -4063,11 +4302,12 @@ body {
           <div class="wxb-h1">还差一步：启动本地登录代理</div>
           <p class="wxb-p">威狮系统只开放了 http 内网地址，线上网页（https）不能直接调它。本机跑一个只监听 <code>127.0.0.1:16222</code> 的小代理转发到威狮，小东控制台就能在这里直接登录威狮、直接跑工具箱。</p>
           <div class="wxb-steps">
-            <div class="wxb-step"><b>1</b><span>打开文件夹 <code>威狮本地登录代理</code></span></div>
-            <div class="wxb-step"><b>2</b><span>双击 <code>启动威狮代理.bat</code>（弹出黑色窗口，别关它）</span></div>
+            <div class="wxb-step"><b>1</b><span>点下面的按钮，下载 <code>启动威狮代理.bat</code>（一个文件就够，不用再管别的）</span></div>
+            <div class="wxb-step"><b>2</b><span>双击下载好的 <code>启动威狮代理.bat</code>，弹出黑色窗口别关它；如果 Windows 提示“已保护你的电脑”，点「更多信息」→「仍要运行」</span></div>
             <div class="wxb-step"><b>3</b><span>回到这里点「重试连接」，或等它自动连上</span></div>
           </div>
-          <button type="button" class="wxb-primary" id="wxb-btn-retry">重试连接</button>
+          <button type="button" class="wxb-primary" id="wxb-btn-dl">⬇️ 下载 启动威狮代理.bat</button>
+          <button type="button" class="wxb-btn wxb-dl2" id="wxb-btn-retry">重试连接</button>
           <div class="wxb-hint" id="wxb-offline-detail"></div>
         </div>
       </div>
@@ -5647,6 +5887,21 @@ window.__WX_M_PROB = function(){
   });
   btnReconnect.addEventListener('click', function () { resetPanel(); refresh(); });
   btnRetry.addEventListener('click', function () { refresh(); });
+
+  var btnDl = $('wxb-btn-dl');
+  if (btnDl) btnDl.addEventListener('click', function () {
+    var el = document.getElementById('wx-proxy-bat');
+    if (!el) return;
+    var raw = (el.textContent || '').replace(/^\s+/, '').replace(/\s+$/, '');
+    var txt = raw.replace(/\r?\n/g, '\r\n') + '\r\n';
+    var blob = new Blob([txt], { type: 'application/octet-stream' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '启动威狮代理.bat';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { try { URL.revokeObjectURL(a.href); } catch (e) {} a.remove(); }, 3000);
+  });
 
   function logout(thenAuth) {
     resetPanel();
