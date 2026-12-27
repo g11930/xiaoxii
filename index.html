@@ -3996,117 +3996,120 @@ body {
 </div>
 
 <style id="wxtoolbox-style">
-/* ===== 威狮工具箱（内嵌页面） ===== */
-#wxtoolbox-page { background: #f4f6fb; overflow-y: auto; height: 100%; padding: 0; }
-#wxtoolbox-page .wx-wrap { max-width: 960px; margin: 0 auto; padding: 26px 20px 120px; }
-#wxtoolbox-page .wx-title { font-size: 22px; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
-#wxtoolbox-page .wx-sub { color: #64748b; font-size: 13px; margin-bottom: 20px; line-height: 1.6; }
-#wxtoolbox-page .wx-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(15,23,42,.06); }
-#wxtoolbox-page .wx-card h3 { font-size: 15px; font-weight: 700; color: #0f172a; margin: 0 0 12px; }
-#wxtoolbox-page .wx-card ol, #wxtoolbox-page .wx-card ul { margin: 0; padding-left: 20px; }
-#wxtoolbox-page .wx-card li { margin: 6px 0; font-size: 13.5px; color: #1e293b; line-height: 1.7; }
-#wxtoolbox-page .wx-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 14px 0 6px; }
-#wxtoolbox-page .wx-bm { display: inline-block; padding: 11px 22px; border-radius: 10px; background: linear-gradient(180deg,#1e293b,#0f172a); color: #fff !important; text-decoration: none; font-weight: 700; font-size: 15px; cursor: grab; box-shadow: 0 6px 18px rgba(15,23,42,.28); }
-#wxtoolbox-page .wx-bm:active { cursor: grabbing; }
-#wxtoolbox-page .wx-btn { padding: 8px 14px; border-radius: 9px; border: 1px solid #e2e8f0; background: #fff; cursor: pointer; font-size: 13px; color: #0f172a; }
-#wxtoolbox-page .wx-btn:hover { background: #f8fafc; }
-#wxtoolbox-page .wx-btn.wx-primary { background: #2563eb; border-color: #2563eb; color: #fff; font-weight: 600; }
-#wxtoolbox-page .wx-muted { color: #64748b; font-size: 12px; }
-#wxtoolbox-page .wx-tip { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; margin-top: 10px; line-height: 1.65; }
-#wxtoolbox-page .wx-warn { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; margin-top: 10px; line-height: 1.65; }
-#wxtoolbox-page .wx-rail { display: flex; flex-direction: column; gap: 6px; width: 130px; background: #0f172a; border-radius: 10px; padding: 9px 8px; color: #cbd5e1; font-size: 12px; flex: none; }
-#wxtoolbox-page .wx-rail b { color: #fff; font-size: 12.5px; border-bottom: 1px solid #1e293b; padding-bottom: 6px; margin-bottom: 2px; }
-#wxtoolbox-page .wx-rail span { padding: 6px 7px; border-radius: 7px; background: #1e293b; }
-#wxtoolbox-page .wx-rail span.on { background: #2563eb; color: #fff; font-weight: 700; }
-#wxtoolbox-page table.wx-table { width: 100%; border-collapse: collapse; font-size: 13px; }
-#wxtoolbox-page table.wx-table th, #wxtoolbox-page table.wx-table td { border-bottom: 1px solid #e5e7eb; padding: 8px 10px; text-align: left; vertical-align: top; color: #1e293b; }
-#wxtoolbox-page table.wx-table th { background: #f8fafc; color: #475569; font-weight: 600; }
+/* ===== 威狮工具箱（内置登录 + 面板） ===== */
+#wxtoolbox-page { background: linear-gradient(180deg,#f6f8fc 0%, #eef2f9 100%); overflow: hidden; height: 100%; padding: 0; }
+#wxtoolbox-page #wxb-root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+#wxtoolbox-page .wxb-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 11px 18px; background: rgba(255,255,255,.86); backdrop-filter: blur(14px); border-bottom: 1px solid rgba(15,23,42,.06); }
+#wxtoolbox-page .wxb-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+#wxtoolbox-page .wxb-logo { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; background: linear-gradient(180deg,#e8f1ff,#dbe8ff); box-shadow: 0 1px 2px rgba(37,99,235,.18); flex: none; }
+#wxtoolbox-page .wxb-title { font-size: 15px; font-weight: 700; color: #0f172a; line-height: 1.25; }
+#wxtoolbox-page .wxb-sub { font-size: 12px; color: #64748b; line-height: 1.35; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+#wxtoolbox-page .wxb-actions { margin-left: auto; display: flex; gap: 8px; flex: none; }
+#wxtoolbox-page .wxb-btn { padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(15,23,42,.1); background: #fff; color: #334155; font-size: 12.5px; cursor: pointer; }
+#wxtoolbox-page .wxb-btn:hover { background: #f8fafc; }
+#wxtoolbox-page #wxb-body { flex: 1; min-height: 0; position: relative; }
+#wxtoolbox-page .wxb-view { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; overflow-y: auto; overflow-x: hidden; padding: 24px 16px; box-sizing: border-box; }
+#wxtoolbox-page #wxb-panel { padding: 0; align-items: stretch; justify-content: stretch; overflow: hidden; }
+#wxtoolbox-page #wxb-frame { width: 100%; height: 100%; border: 0; background: #f4f6fb; display: block; }
+#wxtoolbox-page .wxb-h1 { font-size: 21px; font-weight: 800; color: #0f172a; letter-spacing: .3px; }
+#wxtoolbox-page .wxb-p { font-size: 13px; color: #64748b; line-height: 1.7; margin: 8px 0 0; }
+#wxtoolbox-page code { background: #eef2f7; color: #0f172a; border-radius: 5px; padding: 1px 6px; font-size: 12px; font-family: Consolas, monospace; }
+#wxtoolbox-page .wxb-auth-card { width: 100%; max-width: 388px; background: #fff; border-radius: 26px; padding: 30px 28px 24px; box-shadow: 0 18px 50px rgba(15,23,42,.12), 0 2px 6px rgba(15,23,42,.05); text-align: center; }
+#wxtoolbox-page .wxb-auth-ico { width: 64px; height: 64px; border-radius: 20px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 30px; background: linear-gradient(180deg,#e9f2ff,#d6e6ff); box-shadow: inset 0 -2px 0 rgba(37,99,235,.12); }
+#wxtoolbox-page .wxb-field { text-align: left; margin-top: 14px; }
+#wxtoolbox-page .wxb-field label { display: block; font-size: 12px; color: #64748b; margin-bottom: 5px; padding-left: 4px; }
+#wxtoolbox-page .wxb-field input { width: 100%; box-sizing: border-box; height: 46px; border-radius: 14px; border: 1.5px solid #e2e8f0; background: #f8fafc; padding: 0 14px; font-size: 14px; color: #0f172a; outline: none; transition: border-color .15s, background .15s; }
+#wxtoolbox-page .wxb-field input:focus { border-color: #3b82f6; background: #fff; }
+#wxtoolbox-page .wxb-pwd { position: relative; }
+#wxtoolbox-page .wxb-pwd input { padding-right: 46px; }
+#wxtoolbox-page .wxb-pwd button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 0; background: transparent; cursor: pointer; font-size: 16px; color: #94a3b8; }
+#wxtoolbox-page .wxb-cap { display: flex; gap: 8px; align-items: center; }
+#wxtoolbox-page .wxb-cap input { flex: 1; min-width: 0; }
+#wxtoolbox-page .wxb-cap img { width: 112px; height: 46px; border-radius: 12px; border: 1.5px solid #e2e8f0; background: #fff; cursor: pointer; flex: none; object-fit: cover; }
+#wxtoolbox-page .wxb-err { min-height: 18px; margin-top: 10px; font-size: 12.5px; color: #dc2626; text-align: left; padding-left: 4px; }
+#wxtoolbox-page .wxb-primary { width: 100%; height: 46px; margin-top: 6px; border: 0; border-radius: 23px; background: linear-gradient(180deg,#3b8bff,#1f6bff); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(31,107,255,.28); }
+#wxtoolbox-page .wxb-primary:disabled { opacity: .6; cursor: default; }
+#wxtoolbox-page .wxb-primary:active { transform: translateY(1px); }
+#wxtoolbox-page .wxb-fine { margin-top: 14px; font-size: 11.5px; color: #94a3b8; line-height: 1.65; text-align: left; }
+#wxtoolbox-page .wxb-hint { font-size: 12px; color: #94a3b8; margin-top: 6px; line-height: 1.6; }
+#wxtoolbox-page .wxb-setup { width: 100%; max-width: 470px; background: #fff; border-radius: 26px; padding: 30px 28px 24px; box-shadow: 0 18px 50px rgba(15,23,42,.12), 0 2px 6px rgba(15,23,42,.05); text-align: center; }
+#wxtoolbox-page .wxb-big-ico { width: 64px; height: 64px; border-radius: 20px; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 30px; background: linear-gradient(180deg,#fff3e6,#ffe7cc); }
+#wxtoolbox-page .wxb-steps { margin: 16px 0 18px; text-align: left; display: flex; flex-direction: column; gap: 8px; }
+#wxtoolbox-page .wxb-step { display: flex; gap: 10px; align-items: flex-start; background: #f8fafc; border: 1px solid #eef2f7; border-radius: 12px; padding: 10px 12px; font-size: 13px; color: #1e293b; line-height: 1.55; }
+#wxtoolbox-page .wxb-step b { flex: none; width: 20px; height: 20px; border-radius: 50%; background: #2563eb; color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
 </style>
-<div id="wxtoolbox-page" class="page" style="display:none; overflow-y:auto; height:100%; background:#f4f6fb;">
-  <div class="wx-wrap">
-    <div class="wx-title">🧰 威狮工具箱（三合一）</div>
-    <div class="wx-sub">一个书签打开一个面板，左边菜单切换：拦截件报表 / 批量查订单 / 问题件录入。三个工具共用威狮系统登录态，不改动原系统。</div>
-
-    <div class="wx-card">
-      <h3>一、安装（一次性）</h3>
-      <ol>
-        <li>用浏览器登录威狮系统，随便打开任意页面。</li>
-        <li>把下面这个按钮 <b>直接拖到浏览器书签栏</b>（或点「复制书签地址」，新建书签粘贴到「网址」里）。</li>
-        <li>以后点书签栏里的「威狮工具箱」，左边竖排菜单 + 右侧内容区就出来了，默认打开「拦截件报表」。</li>
-      </ol>
-      <div class="wx-row">
-        <a id="wx-bm" class="wx-bm">🧰 威狮工具箱</a>
-        <button class="wx-btn" id="wx-copy-code" type="button">复制脚本代码</button>
-        <button class="wx-btn" id="wx-copy-bookmark" type="button">复制书签地址</button>
-        <button class="wx-btn wx-primary" id="wx-open-system" type="button">🚀 打开威狮系统</button>
-        <span class="wx-muted" id="wx-size-info">正在生成书签地址…</span>
+<div id="wxtoolbox-page" class="page" style="display:none; overflow:hidden; height:100%; background:#f4f6fb;">
+  <div id="wxb-root">
+    <div class="wxb-bar">
+      <div class="wxb-brand">
+        <span class="wxb-logo">🧰</span>
+        <div style="min-width:0">
+          <div class="wxb-title">威狮工具箱</div>
+          <div class="wxb-sub" id="wxb-state-text">正在检测本地登录代理…</div>
+        </div>
       </div>
-      <div class="wx-tip">书签地址会自动 gzip 压缩到约 2 万字符（未压缩约 6 万，浏览器会截断导致点了没反应）。如果状态一直显示「正在压缩…」，用「复制书签地址」手动粘贴也可以。</div>
-      <div class="wx-tip">之前单独的三个书签可以删掉了，功能都在这里。</div>
-    </div>
-
-    <div class="wx-card">
-      <h3>二、面板长这样</h3>
-      <div class="wx-row" style="align-items:flex-start">
-        <div class="wx-rail">
-          <b>威狮工具箱</b>
-          <span class="on">📊 拦截件报表</span>
-          <span>🔍 批量查订单</span>
-          <span>📝 问题件录入</span>
-          <span style="background:transparent;border:1px solid #475569;color:#94a3b8">关闭工具箱</span>
-        </div>
-        <div class="wx-muted" style="max-width:420px;padding-top:4px;line-height:1.9">
-          左边是菜单，点哪个右边换哪个，当前项蓝色高亮。<br>
-          每个模块右上角的「×」已经收起来，要关整个工具箱点最下面「关闭工具箱」。<br>
-          切换菜单不会丢数据：A 模块查了一半，去 B 模块看两眼再切回来，表格和结果都还在。
-        </div>
+      <div class="wxb-actions">
+        <button type="button" id="wxb-btn-reconnect" class="wxb-btn">重试连接</button>
+        <button type="button" id="wxb-btn-switch" class="wxb-btn" style="display:none">切换账号</button>
+        <button type="button" id="wxb-btn-logout" class="wxb-btn" style="display:none">退出登录</button>
       </div>
     </div>
 
-    <div class="wx-card">
-      <h3>三、三个模块分别干什么</h3>
-      <table class="wx-table">
-        <thead><tr><th style="width:110px">模块</th><th>用途</th><th style="width:280px">怎么用</th></tr></thead>
-        <tbody>
-          <tr>
-            <td><b>📊 拦截件报表</b></td>
-            <td>按日期统计问题件（拦截件）：客户汇总、每客户件数、订单状态分布、待处理多少；可选统计到货票数算问题率。</td>
-            <td>选起止日期 → 点「更新数据」→（可选）「统计到货票数」→「导出CSV」。</td>
-          </tr>
-          <tr>
-            <td><b>🔍 批量查订单</b></td>
-            <td>一次查成百上千个单号，订单号/运单号/转单号同时查且自动去重，绕开原页面 4000 条上限，带订单状态。</td>
-            <td>粘单号 → 勾匹配字段 → 查询 → 导出结果 / 导出未命中。</td>
-          </tr>
-          <tr>
-            <td><b>📝 问题件录入</b></td>
-            <td>像表格一样批量录入问题件，每行一个单号 + 自己的备注 + 问题原因；先校验再写入，写完自动回读核对。</td>
-            <td>从 Excel 粘三列 →「粘贴到表格」→「校验单号」→「开始录入」→「导出结果」。</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <div id="wxb-body">
+      <!-- ① 本地代理没启动 -->
+      <div id="wxb-offline" class="wxb-view">
+        <div class="wxb-setup">
+          <div class="wxb-big-ico">🔌</div>
+          <div class="wxb-h1">还差一步：启动本地登录代理</div>
+          <p class="wxb-p">威狮系统只开放了 http 内网地址，线上网页（https）不能直接调它。本机跑一个只监听 <code>127.0.0.1:16222</code> 的小代理转发到威狮，小东控制台就能在这里直接登录威狮、直接跑工具箱。</p>
+          <div class="wxb-steps">
+            <div class="wxb-step"><b>1</b><span>打开文件夹 <code>威狮本地登录代理</code></span></div>
+            <div class="wxb-step"><b>2</b><span>双击 <code>启动威狮代理.bat</code>（弹出黑色窗口，别关它）</span></div>
+            <div class="wxb-step"><b>3</b><span>回到这里点「重试连接」，或等它自动连上</span></div>
+          </div>
+          <button type="button" class="wxb-primary" id="wxb-btn-retry">重试连接</button>
+          <div class="wxb-hint" id="wxb-offline-detail"></div>
+        </div>
+      </div>
 
-    <div class="wx-card">
-      <h3>四、要注意的两点</h3>
-      <ul>
-        <li><b>只有「开始录入」会写系统</b>：拦截件报表、批量查订单、问题件录入的校验，全部是只读查询。写库前会弹确认框告诉你新增几条、更新几条。</li>
-        <li><b>录完自动回读</b>：每行标「已新增 / 已更新」才是真的进系统；标「已提交·未回读到」的需要人工看一眼。</li>
-      </ul>
-      <div class="wx-warn">如果点了书签没反应：先在威狮系统里刷新一下页面确认还是登录状态，再点书签。面板和系统共用同一个登录会话，不会额外保存密码。</div>
-    </div>
+      <!-- ② 登录授权 -->
+      <div id="wxb-auth" class="wxb-view">
+        <div class="wxb-auth-card">
+          <div class="wxb-auth-ico">🔐</div>
+          <div class="wxb-h1">登录威狮系统</div>
+          <p class="wxb-p">登录后直接在本页用 拦截件报表 / 批量查订单 / 问题件录入，不用再开威狮页面、也不用点书签。</p>
+          <div class="wxb-field">
+            <label>账号</label>
+            <input id="wxb-u" type="text" autocomplete="username" placeholder="威狮系统用户名" spellcheck="false">
+          </div>
+          <div class="wxb-field">
+            <label>密码</label>
+            <div class="wxb-pwd">
+              <input id="wxb-p" type="password" autocomplete="current-password" placeholder="威狮系统密码">
+              <button type="button" id="wxb-eye" title="显示 / 隐藏密码">👁</button>
+            </div>
+          </div>
+          <div class="wxb-field" id="wxb-cap-wrap" style="display:none">
+            <label>验证码</label>
+            <div class="wxb-cap">
+              <input id="wxb-c" type="text" placeholder="右侧图片里的字符" autocomplete="off" maxlength="8">
+              <img id="wxb-cap-img" alt="验证码" title="看不清？点一下换一张">
+            </div>
+            <div class="wxb-hint">连续输错后会要求验证码；点图片可以换一张</div>
+          </div>
+          <div class="wxb-err" id="wxb-err"></div>
+          <button type="button" class="wxb-primary" id="wxb-btn-login">授权并登录</button>
+          <div class="wxb-fine">账号密码只发给威狮系统本身（经本机 127.0.0.1 转发），不会存进小东控制台；关掉代理窗口即退出登录。</div>
+        </div>
+      </div>
 
-    <div class="wx-card">
-      <h3>五、常见问题</h3>
-      <ul>
-        <li><b>想单独用某一个（不带左边菜单）</b>：之前的三个单独 HTML 还能用，功能一样。</li>
-        <li><b>面板挡住页面</b>：点左侧「关闭工具箱」。</li>
-        <li><b>数据量大时</b>：拦截件报表一天几百条几秒出结果；批量查订单 400 个单号 3～5 秒；问题件录入 600 条约 1 分钟出头。</li>
-      </ul>
+      <!-- ③ 工具箱面板 -->
+      <div id="wxb-panel" class="wxb-view">
+        <iframe id="wxb-frame" title="威狮工具箱"></iframe>
+      </div>
     </div>
   </div>
 </div>
-
 <script type="text/plain" id="wx-app-code">
 window.__WX_M_REPORT = function(){
 (function () {
@@ -5486,86 +5489,196 @@ window.__WX_M_PROB = function(){
 })();
 </script>
 <script>
-/* 威狮工具箱：生成 gzip 压缩书签（拖到书签栏即可安装） */
+/* 威狮工具箱 · 内置登录 + 面板（走本机 127.0.0.1:16222 本地代理） */
 (function () {
-  var codeEl = document.getElementById('wx-app-code');
-  if (!codeEl) return;
-  var code = codeEl.textContent.trim();
-  var rawUrl = 'javascript:' + encodeURIComponent('void ' + code);
+  var PROXY = 'http://127.0.0.1:16222';
+  var page = document.getElementById('wxtoolbox-page');
+  if (!page) return;
+  function $(id) { return document.getElementById(id); }
+  var viewEls = { offline: $('wxb-offline'), auth: $('wxb-auth'), panel: $('wxb-panel') };
+  var stateText = $('wxb-state-text');
+  var btnReconnect = $('wxb-btn-reconnect'), btnSwitch = $('wxb-btn-switch'), btnLogout = $('wxb-btn-logout');
+  var btnRetry = $('wxb-btn-retry');
+  var frame = $('wxb-frame');
+  var loginBtn = $('wxb-btn-login'), errEl = $('wxb-err');
+  var capWrap = $('wxb-cap-wrap'), capImg = $('wxb-cap-img'), capInput = $('wxb-c');
+  var uInput = $('wxb-u'), pInput = $('wxb-p');
+  var busy = false, lastMode = '';
 
-  var bm = document.getElementById('wx-bm');
-  var copyCode = document.getElementById('wx-copy-code');
-  var copyBookmark = document.getElementById('wx-copy-bookmark');
-  var sizeInfo = document.getElementById('wx-size-info');
-  var openSys = document.getElementById('wx-open-system');
-  var curUrl = rawUrl;
+  try { var savedU = localStorage.getItem('wx_login_user'); if (savedU) uInput.value = savedU; } catch (e) {}
 
-  // 直接把 6 万字符塞进书签，浏览器会截断导致“点了没反应”，所以用 gzip+base64 压缩成 ~2 万字符
-  function b64bytes(b) {
-    var s = '', i = 0;
-    for (; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
-    return btoa(s);
+  function show(mode) {
+    lastMode = mode;
+    Object.keys(viewEls).forEach(function (k) {
+      viewEls[k].style.display = (k === mode) ? 'flex' : 'none';
+    });
+    var authed = (mode === 'panel');
+    btnSwitch.style.display = authed ? '' : 'none';
+    btnLogout.style.display = authed ? '' : 'none';
+  }
+  function setState(txt, color) {
+    stateText.textContent = txt;
+    stateText.style.color = color || '#64748b';
+  }
+  function showCaptcha() {
+    capWrap.style.display = 'block';
+    capImg.src = PROXY + '/__wx/captcha?ts=' + Date.now();
+  }
+  function resetPanel() {
+    frame.dataset.user = '';
+    frame.dataset.built = '';
+    frame.srcdoc = '';
+  }
+  function showAuth(msg) {
+    var entering = (lastMode !== 'auth');
+    if (entering) {
+      capWrap.style.display = 'none';
+      capInput.value = '';
+      errEl.textContent = '';
+    }
+    if (msg) errEl.textContent = msg;
+    setState('未登录 · 请先授权登录威狮系统', '#b45309');
+    show('auth');
+    if (entering) {
+      try { if (!uInput.value) uInput.focus(); else pInput.focus(); } catch (e) {}
+    }
   }
 
-  function buildCompressed() {
-    var bytes = new TextEncoder().encode(code);
-    return new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip')))
-      .arrayBuffer()
-      .then(function (buf) {
-        var b64 = b64bytes(new Uint8Array(buf));
-        var src = "javascript:void(async()=>{try{const t=await new Response(new Blob([Uint8Array.from(atob(decodeURIComponent('" + encodeURIComponent(b64) + "')),c=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).text();const s=document.createElement('script');s.textContent=t;(document.body||document.documentElement).appendChild(s);}catch(e){alert('工具箱加载失败：'+(e&&e.message||e));}})()";
-        return src;
+  function buildDoc(name) {
+    var code = (document.getElementById('wx-app-code').textContent || '').trim();
+    var safe = String(name || '').replace(/[<>&"]/g, function (c) {
+      return ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c];
+    });
+    var badge = safe
+      ? '<div id="wx-who" style="position:fixed;left:150px;top:0;height:1px;overflow:hidden;opacity:0;pointer-events:none;font-size:12px">登录用户：' + safe + '</div>'
+      : '';
+    var guard = '<script>(function(){var f=window.fetch;window.fetch=function(){try{return f.apply(this,arguments).then(function(r){if(r&&r.status===401){try{parent.postMessage({source:"wxtoolbox",type:"need-login"},"*");}catch(e){}}return r;});}catch(e){return Promise.reject(e);}};})();<\/script>';
+    return '<!doctype html><html><head><meta charset="utf-8"><base href="' + PROXY + '/">' +
+      '<style>html,body{margin:0;height:100%;overflow:hidden;background:#f4f6fb;font:13px/1.5 "Microsoft YaHei",Arial,sans-serif}</style>' +
+      '</head><body>' + badge + guard + '<script>' + code + '<\/script></body></html>';
+  }
+
+  function openPanel(name) {
+    var nm = name || '';
+    setState('已连接威狮系统' + (nm ? ' · 登录用户：' + nm : ''), '#16a34a');
+    show('panel');
+    if (frame.dataset.built === '1' && frame.dataset.user === nm) return;
+    frame.dataset.user = nm;
+    frame.dataset.built = '1';
+    frame.srcdoc = buildDoc(nm);
+  }
+
+  function ping() {
+    return fetch(PROXY + '/__wx/ping', { cache: 'no-store', signal: AbortSignal.timeout(4000) })
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+  function refresh() {
+    if (busy) return;
+    if (lastMode === 'panel' && frame.dataset.built === '1') return;
+    ping().then(function () {
+      return fetch(PROXY + '/__wx/status', { cache: 'no-store', signal: AbortSignal.timeout(4000) })
+        .then(function (r) { return r.json(); });
+    }).then(function (st) {
+      if (st && st.loggedIn) {
+        openPanel(st.name || '');
+      } else if (lastMode !== 'auth') {
+        showAuth();
+      }
+    }).catch(function (e) {
+      resetPanel();
+      setState('本地登录代理未启动', '#dc2626');
+      show('offline');
+      $('wxb-offline-detail').textContent = '连接 ' + PROXY + ' 失败：' + ((e && e.message) || e);
+    });
+  }
+
+  function doLogin() {
+    if (busy) return;
+    var u = uInput.value.trim(), p = pInput.value, c = capInput.value.trim();
+    if (!u || !p) { errEl.textContent = '请填写账号和密码'; return; }
+    if (capWrap.style.display !== 'none' && !c) { errEl.textContent = '请输入图片里的验证码'; return; }
+    busy = true;
+    loginBtn.disabled = true;
+    loginBtn.textContent = '正在登录…';
+    errEl.textContent = '';
+    fetch(PROXY + '/__wx/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: u, password: p, validateCode: c }),
+      signal: AbortSignal.timeout(30000)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      busy = false;
+      loginBtn.disabled = false;
+      loginBtn.textContent = '授权并登录';
+      if (d && d.success) {
+        pInput.value = '';
+        capInput.value = '';
+        try { localStorage.setItem('wx_login_user', u); } catch (e) {}
+        resetPanel();
+        openPanel(d.name || u);
+      } else {
+        errEl.textContent = (d && d.message) ? d.message : '登录失败，请检查账号密码';
+        if (d && d.needCaptcha) showCaptcha();
+        else if (capWrap.style.display !== 'none') capImg.src = PROXY + '/__wx/captcha?ts=' + Date.now();
+        pInput.select && pInput.select();
+      }
+    }).catch(function (e) {
+      busy = false;
+      loginBtn.disabled = false;
+      loginBtn.textContent = '授权并登录';
+      errEl.textContent = '';
+      resetPanel();
+      setState('本地登录代理未启动', '#dc2626');
+      show('offline');
+      $('wxb-offline-detail').textContent = '连接 ' + PROXY + ' 失败：' + ((e && e.message) || e);
+    });
+  }
+
+  loginBtn.addEventListener('click', doLogin);
+  [uInput, pInput, capInput].forEach(function (el) {
+    el.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); doLogin(); } });
+  });
+  capImg.addEventListener('click', function () {
+    capImg.src = PROXY + '/__wx/captcha?ts=' + Date.now();
+  });
+  $('wxb-eye').addEventListener('click', function () {
+    pInput.type = (pInput.type === 'password') ? 'text' : 'password';
+    try { pInput.focus(); } catch (e) {}
+  });
+  btnReconnect.addEventListener('click', function () { resetPanel(); refresh(); });
+  btnRetry.addEventListener('click', function () { refresh(); });
+
+  function logout(thenAuth) {
+    resetPanel();
+    fetch(PROXY + '/__wx/logout', { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(5000) })
+      .catch(function () {}).then(function () {
+        if (thenAuth) showAuth();
+        else refresh();
       });
   }
+  btnLogout.addEventListener('click', function () { logout(false); });
+  btnSwitch.addEventListener('click', function () { logout(true); });
 
-  function apply(url, note) {
-    curUrl = url;
-    if (bm) { bm.href = url; bm.title = '拖到书签栏'; }
-    if (sizeInfo) sizeInfo.textContent = note + '（书签地址 ' + url.length + ' 字符）';
-  }
-
-  apply(rawUrl, '正在压缩…');
-
-  if (window.CompressionStream) {
-    buildCompressed().then(function (u) {
-      apply(u, '已启用压缩版');
-    }).catch(function () {
-      apply(rawUrl, '压缩失败，退回未压缩版');
-    });
-  } else {
-    apply(rawUrl, '浏览器不支持压缩，使用未压缩版');
-  }
-
-  function copyText(t, okMsg) {
-    function fallback() {
-      try {
-        var ta = document.createElement('textarea');
-        ta.value = t;
-        ta.style.position = 'fixed';
-        ta.style.left = '-9999px';
-        document.body.appendChild(ta);
-        ta.select();
-        var ok = document.execCommand('copy');
-        ta.remove();
-        alert(ok ? okMsg : '复制失败，请手动选中复制');
-      } catch (e) { alert('复制失败：' + (e && e.message || e)); }
+  window.addEventListener('message', function (ev) {
+    if (!ev.data || ev.data.source !== 'wxtoolbox') return;
+    if (ev.data.type === 'need-login') {
+      resetPanel();
+      showAuth('威狮登录已过期，请重新登录');
     }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(t).then(function () { alert(okMsg); }, fallback);
-    } else {
-      fallback();
-    }
-  }
+  });
 
-  if (copyCode) copyCode.addEventListener('click', function () {
-    copyText(code, '脚本已复制，可粘贴到浏览器控制台运行');
-  });
-  if (copyBookmark) copyBookmark.addEventListener('click', function () {
-    copyText(curUrl, '书签地址已复制（' + curUrl.length + ' 字符），粘贴到书签“网址”里');
-  });
-  if (openSys) openSys.addEventListener('click', function () {
-    window.open('http://120.77.151.112:16321/module/index?mv=index', '_blank');
-  });
+  // 页面切到前台时刷新一次（同一时间只会有一个请求在飞）
+  var wasActive = false;
+  setInterval(function () {
+    var active = page.classList.contains('active') && page.style.display !== 'none';
+    if (!active) { wasActive = false; return; }
+    if (!wasActive) { wasActive = true; refresh(); return; }
+    // 停在「代理没启动」页时定时探一下，代理一开就能自动连上
+    if (lastMode === 'offline') refresh();
+  }, 1500);
+  setTimeout(function () {
+    if (page.classList.contains('active') && page.style.display !== 'none') refresh();
+  }, 120);
 })();
 </script>
 <div class="progress-modal" id="progress-modal">
