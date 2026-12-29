@@ -4317,7 +4317,7 @@ while ($listener.IsListening) {
         <div class="wxb-auth-card">
           <div class="wxb-auth-ico">🔐</div>
           <div class="wxb-h1">登录威狮系统</div>
-          <p class="wxb-p">登录后直接在本页用 拦截件报表 / 批量查订单 / 问题件录入，不用再开威狮页面、也不用点书签。</p>
+          <p class="wxb-p">登录后直接在本页用 拦截件报表 / 批量查订单 / 问题件录入 / 批量复制订单 / 航空主单绑定，不用再开威狮页面、也不用点书签。</p>
           <div class="wxb-field">
             <label>账号</label>
             <input id="wxb-u" type="text" autocomplete="username" placeholder="威狮系统用户名" spellcheck="false">
@@ -5631,6 +5631,1399 @@ window.__WX_M_PROB = function(){
 })();
 
 };
+window.__WX_M_COPY = function(){
+(function () {
+  'use strict';
+  if (window.__LBCOPY__ && document.getElementById('lb-copy-root')) { window.__LBCOPY__.open(); return; }
+
+  var FALLBACK_ADD = '/widget/home?authenticationKey=daa15191eee160d31e1214fb0f2d7523&pageId=YWDdyMGZVceLsOWJHXcxzIVkMAatdGpkfQRtuP';
+  var st = { busy: false, stop: false, rows: [] };
+  var ui = {};
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  function addUrl() {
+    var re = /\/widget\/home\?authenticationKey=[0-9a-f]{32}&pageId=YWDdyMGZVceLsOWJHXcxzIVkMAatdGpkfQRtuP/;
+    var docs = [document];
+    try {
+      [].slice.call(document.querySelectorAll('iframe')).forEach(function (f) { try { if (f.contentDocument) docs.push(f.contentDocument); } catch (e) {} });
+    } catch (e) {}
+    for (var i = 0; i < docs.length; i++) {
+      var ss = docs[i].querySelectorAll ? docs[i].querySelectorAll('script:not([src])') : [];
+      for (var k = 0; k < ss.length; k++) {
+        var t = ss[k].textContent || '';
+        if (t.indexOf('YWDdyMGZVceLsOWJHXcxzIVkMAatdGpkfQRtuP') < 0) continue;
+        var m = t.match(re);
+        if (m) return m[0];
+      }
+    }
+    return FALLBACK_ADD;
+  }
+
+  function css() {
+    if (document.getElementById('lb-copy-css')) return;
+    var s = document.createElement('style');
+    s.id = 'lb-copy-css';
+    s.textContent = [
+      '#lb-copy-root{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:2147483001}',
+      '#lb-copy-root .box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(1320px,calc(100% - 24px));max-height:92vh;background:#fff;border-radius:12px;display:flex;flex-direction:column;box-shadow:0 14px 44px rgba(0,0,0,.3);font:14px/1.65 "Microsoft YaHei",Arial,sans-serif;color:#0f172a}',
+      '#lb-copy-root .hd{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #e5e7eb;flex:0 0 auto}',
+      '#lb-copy-root .hd b{font-size:15px}',
+      '#lb-copy-root .x{margin-left:auto;border:0;background:#f1f5f9;border-radius:8px;width:30px;height:30px;cursor:pointer;font-size:16px;line-height:1}',
+      '#lb-copy-root .bd{padding:12px 16px 16px;overflow:auto}',
+      '#lb-copy-root .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}',
+      '#lb-copy-root .p{padding:8px 16px;border-radius:8px;border:1px solid #0f172a;background:#0f172a;color:#fff;cursor:pointer;font-size:13px}',
+      '#lb-copy-root .s{padding:7px 13px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:13px}',
+      '#lb-copy-root .s:disabled,#lb-copy-root .p:disabled{opacity:.45;cursor:not-allowed}',
+      '#lb-copy-root .gridwrap{border:1px solid #dbe3ee;border-radius:9px;overflow:auto;max-height:52vh;background:#fff}',
+      '#lb-copy-root table.g{width:100%;min-width:1080px;border-collapse:collapse;font-size:12.5px;table-layout:fixed}',
+      '#lb-copy-root table.g th{position:sticky;top:0;z-index:2;background:#f1f5f9;color:#334155;font-weight:600;text-align:left;padding:7px 8px;border:1px solid #e2e8f0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '#lb-copy-root table.g td{border:1px solid #eef2f7;padding:0;height:30px}',
+      '#lb-copy-root table.g input{width:100%;height:30px;border:0;padding:0 8px;font:12.5px/1.6 Consolas,"Microsoft YaHei",monospace;box-sizing:border-box;background:transparent;color:#0f172a}',
+      '#lb-copy-root table.g input:focus{outline:0;background:#fff;box-shadow:inset 0 0 0 2px #93c5fd}',
+      '#lb-copy-root table.g input[readonly]{background:#f8fafc;color:#475569;cursor:default}',
+      '#lb-copy-root table.g td.txt{padding:0 8px;color:#475569;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '#lb-copy-root table.g td.res{white-space:normal;word-break:break-all;line-height:1.45;padding:4px 8px;color:#475569;font-size:12.5px}',
+      '#lb-copy-root table.g td.idx{text-align:center;color:#94a3b8;font-size:12px}',
+      '#lb-copy-root .del{border:0;background:transparent;color:#cbd5e1;cursor:pointer;font-size:15px;line-height:30px;width:100%;height:30px}',
+      '#lb-copy-root .del:hover{color:#ef4444}',
+      '#lb-copy-root .ok{color:#15803d !important}', '#lb-copy-root .bad{color:#b91c1c !important}',
+      '#lb-copy-root .run{color:#1d4ed8 !important}',
+      '#lb-copy-root .pbox{border:1px solid #dbe3ee;border-radius:9px;padding:8px;background:#fbfdff;margin-top:6px}',
+      '#lb-copy-root .pbox textarea{width:100%;height:62px;border:1px solid #cbd5e1;border-radius:7px;padding:6px 9px;font:12.5px/1.6 Consolas,"Microsoft YaHei",monospace;box-sizing:border-box;resize:vertical;background:#fff}',
+      '#lb-copy-root .note{background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:8px;padding:8px 10px;font-size:12.5px;margin:8px 0}',
+      '#lb-copy-root .tip{font-size:12px;color:#64748b}',
+      '#lb-copy-root .st{margin:8px 0;font-size:12.5px;color:#334155}'
+    ].join('\n');
+    document.head.appendChild(s);
+  }
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function stamp() {
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  }
+
+  var COLS = [
+    { key: 'idx', label: '#', w: '42px' },
+    { key: 'status', label: '状态', w: '76px' },
+    { key: 'tr', label: '转单号', w: '15%' },
+    { key: 'newtr', label: '新转单号', w: '15%' },
+    { key: 'cus', label: '客户订单号', w: '14%' },
+    { key: 'newcus', label: '新客户订单号', w: '14%' },
+    { key: 'wb', label: '运单号', w: '13%' },
+    { key: 'newwb', label: '新运单号', w: '13%' },
+    { key: 'res', label: '结果', w: 'auto' },
+    { key: 'del', label: '', w: '32px' }
+  ];
+
+  async function getRow(oid) {
+    var body = new URLSearchParams();
+    body.set('ORDER_ID1', oid);
+    body.set('pageIndex', '0');
+    body.set('pageSize', '10');
+    var r = await fetch('/dataQuery/findPageByCallId?id=FIND_TAB_ORDER_INFO', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      body: body.toString(),
+      credentials: 'same-origin'
+    });
+    if (!r.ok) throw new Error('查询源单失败 HTTP ' + r.status);
+    var j = await r.json();
+    var rows = (j && j.data) || [];
+    return rows[0] || null;
+  }
+
+  function openAddPage() {
+    return new Promise(function (resolve, reject) {
+      var fr = document.createElement('iframe');
+      fr.id = 'lb-copy-frame';
+      fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:1400px;height:860px;border:0;background:#fff;';
+      var base = addUrl();
+      fr.src = base + (base.indexOf('?') > -1 ? '&' : '?') + '_t=' + Date.now();
+      var done = false;
+      fr.onload = function () {
+        var t0 = Date.now();
+        (function waitReady() {
+          var w;
+          try { w = fr.contentWindow; } catch (e) {}
+          try {
+            if (w && w.$Z && w.$Z.page && w.mini && w.mini.get && w.mini.get('ORDER_ID') && w.document.getElementById('saveBtn')) {
+              if (done) return; done = true; return resolve({ fr: fr, win: w });
+            }
+          } catch (e) {}
+          if (Date.now() - t0 > 30000) {
+            if (done) return; done = true; try { fr.remove(); } catch (e) {}
+            return reject(new Error('编辑页加载超时（检查系统登录状态）'));
+          }
+          setTimeout(waitReady, 200);
+        })();
+      };
+      document.body.appendChild(fr);
+    });
+  }
+
+  async function copyOne(item, opt) {
+    var row = await getRow(item.src);
+    if (!row) throw new Error('系统里查不到这个客户订单号');
+    var h = await openAddPage();
+    var w = h.win, lastMsg = '', lastClose = '';
+    try {
+      w.$Z.page.setPageType('_ADD');
+      w.$Z.page.setFormData('saveForm', JSON.parse(JSON.stringify(row)));
+      w.mini.alert = function (m, a, b) {
+        lastMsg = String(m == null ? '' : m);
+        var cb = typeof a === 'function' ? a : (typeof b === 'function' ? b : null);
+        if (cb) { try { cb(); } catch (e) {} }
+      };
+      w.mini.confirm = function (m, a, b) {
+        lastMsg = String(m == null ? '' : m);
+        var cb = typeof a === 'function' ? a : (typeof b === 'function' ? b : null);
+        if (cb) { try { cb('ok'); } catch (e) {} }
+      };
+      w.$Z.page.close = function (a) { lastClose = String(a == null ? '' : a); };
+
+      w.setGUID(JSON.parse(JSON.stringify(row)));
+
+      var t0 = Date.now(), tid = '';
+      while (Date.now() - t0 < 25000) {
+        tid = String(w.mini.get('TRANSFER_ORDER_ID').getValue() || '');
+        if (tid && tid !== row.TRANSFER_ORDER_ID) break;
+        await sleep(200);
+      }
+      if (!tid || tid === row.TRANSFER_ORDER_ID) throw new Error('新转单号没生成（转单号生成接口无返回）');
+
+      t0 = Date.now();
+      while (Date.now() - t0 < 15000) {
+        try { if (w.mini.get('datagrid').getData().length > 0) break; } catch (e) {}
+        await sleep(200);
+      }
+
+      w.mini.get('ORDER_ID').setValue(item.dst);
+
+      if (opt.dry) return { tid: tid, ok: true, msg: '预演：已预填，未保存', dry: true, row: row, wb: row.ORG_ORDER_ID, newwb: '' };
+
+      lastMsg = ''; lastClose = '';
+      w.document.getElementById('saveBtn').click();
+      t0 = Date.now();
+      while (Date.now() - t0 < 60000 && !lastMsg) await sleep(300);
+      var success = /^ok/.test(lastClose) || /成功/.test(lastMsg);
+      if (!success && !lastMsg) throw new Error('保存无返回（等待超时）');
+      var newwb = '';
+      if (success) {
+        for (var k = 0; k < 5; k++) {
+          try {
+            var nr = await getRow(item.dst);
+            if (nr && nr.ORG_ORDER_ID) { newwb = String(nr.ORG_ORDER_ID); break; }
+          } catch (e) {}
+          await sleep(500);
+        }
+      }
+      return { tid: tid, ok: success, msg: lastMsg || (success ? '保存成功' : '保存失败'), row: row, wb: row.ORG_ORDER_ID, newwb: newwb };
+    } finally {
+      try { h.fr.remove(); } catch (e) {}
+    }
+  }
+
+  function refreshList() {
+    try {
+      [].slice.call(document.querySelectorAll('iframe')).forEach(function (f) {
+        try {
+          if ((f.contentDocument.title || '').indexOf('订单管理') > -1) {
+            var g = f.contentWindow.mini.get('datagrid');
+            if (g) g.reload();
+          }
+        } catch (e) {}
+      });
+    } catch (e) {}
+  }
+
+  /* ---------- 表格（带边框，和系统导出的表一个样子） ---------- */
+  function makeRow(src, dst) {
+    var tr = el('tr');
+    var tdIdx = el('td', 'idx');
+    var tdStatus = el('td', 'txt st'); tdStatus.textContent = '';
+    var tdTr = el('td', 'txt tr'); tdTr.textContent = '';
+    var tdNewTr = el('td', 'txt newtr'); tdNewTr.textContent = '—';
+    var tdCus = el('td');
+    var iCus = el('input', 'cus'); iCus.value = src || ''; iCus.placeholder = '粘客户订单号'; iCus.spellcheck = false;
+    tdCus.appendChild(iCus);
+    var tdNewCus = el('td');
+    var iNewCus = el('input', 'newcus'); iNewCus.value = dst || ''; iNewCus.placeholder = '自动 = 客户订单号-1'; iNewCus.spellcheck = false;
+    tdNewCus.appendChild(iNewCus);
+    var tdWb = el('td', 'txt wb'); tdWb.textContent = '';
+    var tdNewWb = el('td', 'txt newwb'); tdNewWb.textContent = '—';
+    var tdRes = el('td', 'txt res');
+    var tdDel = el('td');
+    var bDel = el('button', 'del', '×'); bDel.title = '删掉这行';
+    tdDel.appendChild(bDel);
+
+    tr.appendChild(tdIdx); tr.appendChild(tdStatus); tr.appendChild(tdTr); tr.appendChild(tdNewTr);
+    tr.appendChild(tdCus); tr.appendChild(tdNewCus); tr.appendChild(tdWb); tr.appendChild(tdNewWb);
+    tr.appendChild(tdRes); tr.appendChild(tdDel);
+    tr.__c = { idx: tdIdx, status: tdStatus, tr: tdTr, newtr: tdNewTr, cus: iCus, newcus: iNewCus, wb: tdWb, newwb: tdNewWb, res: tdRes };
+
+    bDel.addEventListener('click', function () { tr.remove(); renumber(); regen(false); });
+    iCus.addEventListener('input', function () { regen(false); });
+    return tr;
+  }
+
+  function gridRows() { return [].slice.call(ui.tbody.querySelectorAll('tr')); }
+
+  function renumber() {
+    gridRows().forEach(function (tr, i) { tr.__c.idx.textContent = String(i + 1); });
+    if (!gridRows().length) addRow('', '');
+  }
+
+  function addRow(src, dst) {
+    var tr = makeRow(src, dst);
+    ui.tbody.appendChild(tr);
+    renumber();
+    return tr;
+  }
+
+  /* 新客户订单号空着的，按「客户订单号-序号」补齐：同一单号第 1 次 -1、第 2 次 -2…，撞车往后顺延 */
+  function regen(fillAll) {
+    var rows = gridRows(), used = {}, count = {};
+    rows.forEach(function (tr) {
+      var v = tr.__c.newcus.value.trim();
+      if (v && !fillAll) used[v] = 1;
+    });
+    rows.forEach(function (tr) {
+      var src = tr.__c.cus.value.trim();
+      if (!src) return;
+      count[src] = (count[src] || 0) + 1;
+      if (tr.__c.newcus.value.trim() && !fillAll) return;
+      var k = count[src], cand = src + '-' + k;
+      while (used[cand]) { k++; cand = src + '-' + k; }
+      used[cand] = 1;
+      tr.__c.newcus.value = cand;
+    });
+  }
+
+  function splitCells(line) {
+    var cells = line.indexOf('\t') > -1 ? line.split('\t') : line.split(/[,，;；]+/);
+    return cells.map(function (x) { return String(x).trim(); });
+  }
+
+  function headerMap(line) {
+    var cells = splitCells(line);
+    if (cells.join('').indexOf('客户订单号') < 0) return null;
+    var iOld = -1, iNew = -1;
+    cells.forEach(function (c, i) {
+      if (c.indexOf('新客户订单号') > -1 && iNew < 0) iNew = i;
+      else if (c.indexOf('客户订单号') > -1 && iOld < 0) iOld = i;
+    });
+    return { old: iOld, neu: iNew };
+  }
+
+  function pasteInto(target, text) {
+    var lines = String(text || '').replace(/\r/g, '').split('\n').filter(function (x) { return x.trim() !== ''; });
+    if (!lines.length) return;
+    var map = headerMap(lines[0]);
+    var body = map ? lines.slice(1) : lines;
+    var targetCol = target.classList.contains('newcus') ? 'new' : 'old';
+
+    var startTr = target.closest('tr');
+    var startIdx = gridRows().indexOf(startTr);
+    if (startIdx < 0) startIdx = Math.max(0, gridRows().length - 1);
+
+    body.forEach(function (line, i) {
+      var cells = splitCells(line);
+      var oldV = map ? (cells[map.old] || '') : cells[0] || '';
+      var newV = map ? (cells[map.neu] || '') : cells[1] || '';
+      var tr = gridRows()[startIdx + i];
+      if (!tr) tr = addRow('', '');
+      var c = tr.__c;
+      if (targetCol === 'new') { if (cells[0]) c.newcus.value = cells[0]; if (newV) c.newcus.value = newV; }
+      else {
+        if (oldV) c.cus.value = oldV;
+        if (newV) c.newcus.value = newV;
+        else c.newcus.value = '';
+      }
+    });
+    renumber(); regen(false);
+  }
+
+  function open() {
+    css();
+    var root = document.getElementById('lb-copy-root');
+    if (root) { root.style.display = ''; return; }
+    root = el('div'); root.id = 'lb-copy-root';
+    var box = el('div', 'box');
+    var hd = el('div', 'hd');
+    hd.appendChild(el('b', '', '批量复制订单'));
+    var x = el('button', 'x', '×'); x.title = '关闭';
+    hd.appendChild(x);
+    box.appendChild(hd);
+
+    var bd = el('div', 'bd');
+    bd.appendChild(el('div', 'note', '把客户订单号粘到「客户订单号」那一列（一列就行，也可以整块连表头一起粘），新客户订单号自动补成「单号-1」；同一个单号粘几次就依次 -1、-2、-3。新单号可以自己改，状态 / 转单号 / 新转单号 / 运单号 / 新运单号 跑的时候自动带出来。'));
+
+    var pbox = el('div', 'pbox');
+    var pta = el('textarea', 'pta');
+    pta.placeholder = '粘一串客户订单号：一行一个，逗号 / 空格也认 —— 粘完自动落进下面表格的「客户订单号」列';
+    pbox.appendChild(pta);
+    var prow = el('div', 'row');
+    var bFill = el('button', 's', '填入表格');
+    var bApp = el('button', 's', '追加到表格');
+    var pTip = el('span', 'tip', '');
+    prow.appendChild(bFill); prow.appendChild(bApp); prow.appendChild(pTip);
+    pbox.appendChild(prow);
+    bd.appendChild(pbox);
+
+    var wrap = el('div', 'gridwrap');
+    var g = el('table', 'g');
+    var cg = el('colgroup');
+    COLS.forEach(function (c) { var col = el('col'); col.style.width = c.w; cg.appendChild(col); });
+    g.appendChild(cg);
+    var thead = el('thead');
+    var htr = el('tr');
+    COLS.forEach(function (c) { htr.appendChild(el('th', '', c.label)); });
+    thead.appendChild(htr); g.appendChild(thead);
+    var tbody = el('tbody'); g.appendChild(tbody);
+    wrap.appendChild(g);
+    bd.appendChild(wrap);
+    ui.tbody = tbody;
+
+    var rTools = el('div', 'row');
+    var bAdd = el('button', 's', '＋ 添加一行');
+    var bClear = el('button', 's', '清空');
+    var bRegen = el('button', 's', '重新生成新单号');
+    rTools.appendChild(bAdd); rTools.appendChild(bClear); rTools.appendChild(bRegen);
+    var dry = el('input'); dry.type = 'checkbox';
+    var dryLab = el('label'); dryLab.appendChild(dry); dryLab.appendChild(document.createTextNode(' 只预演不保存'));
+    rTools.appendChild(dryLab);
+    bd.appendChild(rTools);
+
+    var rRun = el('div', 'row');
+    var bRun = el('button', 'p', '开始批量复制');
+    var bStop = el('button', 's', '停止'); bStop.disabled = true;
+    var bExp = el('button', 's', '导出结果');
+    rRun.appendChild(bRun); rRun.appendChild(bStop); rRun.appendChild(bExp);
+    bd.appendChild(rRun);
+
+    var stLine = el('div', 'st', '待开始');
+    bd.appendChild(stLine);
+    bd.appendChild(el('div', 'tip', '保存成功后列表不会自己刷新，回系统点一次「查询」就行。'));
+    box.appendChild(bd);
+    root.appendChild(box);
+    document.body.appendChild(root);
+
+    x.addEventListener('click', function () { root.style.display = 'none'; });
+    root.addEventListener('click', function (e) { if (e.target === root) root.style.display = 'none'; });
+
+    function setSt(t) { stLine.textContent = t; }
+
+    function readIds(text) {
+      return String(text || '').split(/[\s,，;；、]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    }
+
+    function fillFromList(list, append) {
+      if (!list.length) { pTip.textContent = '没读到单号'; return; }
+      if (!append) { ui.tbody.innerHTML = ''; }
+      gridRows().forEach(function (tr) {
+        if (!tr.__c.cus.value.trim() && !tr.__c.newcus.value.trim()) tr.remove();
+      });
+      if (!gridRows().length) addRow('', '');
+      var start = append ? gridRows().length : 0;
+      list.forEach(function (id, i) {
+        var tr = gridRows()[start + i];
+        if (!tr) tr = addRow('', '');
+        tr.__c.cus.value = id;
+        tr.__c.newcus.value = '';
+      });
+      renumber(); regen(false);
+      pTip.textContent = '已填 ' + list.length + ' 个';
+    }
+
+    tbody.addEventListener('paste', function (e) {
+      var t = e.target;
+      if (!t || !t.classList || !(t.classList.contains('cus') || t.classList.contains('newcus'))) return;
+      var text = (e.clipboardData || window.clipboardData).getData('text');
+      if (!text) return;
+      e.preventDefault();
+      pasteInto(t, text);
+    });
+
+    pta.addEventListener('paste', function (e) {
+      var text = (e.clipboardData || window.clipboardData).getData('text');
+      if (!text) return;
+      e.preventDefault();
+      pta.value = text;
+      var hasData = gridRows().some(function (tr) { return tr.__c.cus.value.trim(); });
+      fillFromList(readIds(text), hasData);
+    });
+    bFill.addEventListener('click', function () { fillFromList(readIds(pta.value), false); });
+    bApp.addEventListener('click', function () { fillFromList(readIds(pta.value), true); });
+
+    bAdd.addEventListener('click', function () { var tr = addRow('', ''); tr.__c.cus.focus(); });
+    bClear.addEventListener('click', function () { tbody.innerHTML = ''; addRow('', ''); st.rows = []; setSt('已清空'); bExp.disabled = true; });
+    bRegen.addEventListener('click', function () { regen(true); });
+
+    bRun.addEventListener('click', async function () {
+      if (st.busy) return;
+      var items = [];
+      gridRows().forEach(function (tr) {
+        var c = tr.__c;
+        var s = c.cus.value.trim(), d = c.newcus.value.trim();
+        if (!s && !d) return;
+        items.push({ src: s, dst: d, tr: tr });
+      });
+      if (!items.length) { setSt('表格里先粘客户订单号'); return; }
+      var bad = items.filter(function (it) { return !it.src || !it.dst; });
+      if (bad.length) { setSt(bad.length + ' 行缺客户订单号或新客户订单号，先补全（空的新单号点一下「重新生成新单号」）'); return; }
+      var dup = {};
+      items.forEach(function (it) { dup[it.dst] = (dup[it.dst] || 0) + 1; });
+
+      var go = window.confirm('共 ' + items.length + ' 条，逐条复制' + (dry.checked ? '（只预演，不保存）' : '（会真的生成新订单）') + '，开始吗？');
+      if (!go) return;
+
+      st.busy = true; st.stop = false; st.rows = [];
+      bRun.disabled = true; bStop.disabled = false; bExp.disabled = true;
+      var okN = 0, badN = 0;
+      for (var i = 0; i < items.length; i++) {
+        if (st.stop) { setSt('已停止：成功 ' + okN + ' 条，失败 ' + badN + ' 条'); break; }
+        var it = items[i], c = it.tr.__c;
+        it.tr.scrollIntoView({ block: 'nearest' });
+        setSt('正在处理 ' + (i + 1) + ' / ' + items.length + '：' + it.src + ' → ' + it.dst);
+        c.newtr.textContent = '—'; c.newtr.className = 'txt newtr run';
+        c.res.textContent = '查询源单…'; c.res.className = 'txt res run';
+        if (dup[it.dst] > 1) {
+          c.res.textContent = '新单号重复，跳过'; c.res.className = 'txt res bad';
+          badN++; st.rows.push({ status: '', tr: '', newtr: '', src: it.src, dst: it.dst, wb: '', newwb: '', res: '新单号重复' });
+          continue;
+        }
+        try {
+          c.res.textContent = '复制中…';
+          var r = await copyOne(it, { dry: dry.checked });
+          if (r.row) {
+            c.status.textContent = r.row.ORDER_STATUS_NAME || String(r.row.ORDER_STATUS == null ? '' : r.row.ORDER_STATUS);
+            c.tr.textContent = r.row.TRANSFER_ORDER_ID || '';
+          }
+          c.wb.textContent = r.wb || '—';
+          c.newwb.textContent = r.newwb || (r.dry ? '未保存' : '—');
+          c.newtr.textContent = r.tid || '—'; c.newtr.className = 'txt newtr';
+          if (r.ok) { c.res.textContent = r.dry ? '预演完成（未保存）' : '成功'; c.res.title = c.res.textContent; c.res.className = 'txt res ok'; okN++; }
+          else { c.res.textContent = '失败：' + r.msg; c.res.title = c.res.textContent; c.res.className = 'txt res bad'; badN++; }
+          st.rows.push({ status: c.status.textContent, tr: c.tr.textContent, newtr: r.tid, src: it.src, dst: it.dst, wb: r.wb || '', newwb: r.newwb || '', res: r.ok ? (r.dry ? '预演完成' : '成功') : ('失败：' + r.msg) });
+        } catch (e) {
+          var msg = e && e.message ? e.message : String(e);
+          c.newtr.textContent = '—'; c.newtr.className = 'txt newtr';
+          c.res.textContent = '失败：' + msg; c.res.title = c.res.textContent; c.res.className = 'txt res bad';
+          badN++; st.rows.push({ status: '', tr: '', newtr: '', src: it.src, dst: it.dst, wb: '', newwb: '', res: '失败：' + msg });
+        }
+        await sleep(300);
+      }
+      setSt('结束：成功 ' + okN + ' 条，失败 ' + badN + ' 条' + (st.stop ? '（中途停止）' : ''));
+      refreshList();
+      st.busy = false; bRun.disabled = false; bStop.disabled = true; bExp.disabled = !st.rows.length;
+    });
+
+    bStop.addEventListener('click', function () { st.stop = true; setSt('正在停止，等当前这条结束…'); });
+
+    bExp.addEventListener('click', function () {
+      if (!st.rows.length) return;
+      var lines = [['状态', '转单号', '新转单号', '客户订单号', '新客户订单号', '运单号', '新运单号', '结果'].join(',')];
+      st.rows.forEach(function (r) {
+        lines.push([r.status, r.tr, r.newtr, r.src, r.dst, r.wb, r.newwb, r.res].map(function (v) {
+          v = String(v == null ? '' : v);
+          return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+        }).join(','));
+      });
+      var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = '批量复制订单_' + stamp() + '.csv';
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    });
+
+    addRow('', '');
+    addRow('', '');
+    addRow('', '');
+  }
+
+  window.__LBCOPY__ = { open: open };
+  open();
+})();
+};
+window.__WX_M_AIR = function(){
+/* 航空主单绑定（单独版）——粘航空主单号 → 箱号 → 胶带颜色组合 + 客户代码；只读查询 */
+(function () {
+  var W = window;
+  if (document.getElementById('lb-air-root')) { document.getElementById('lb-air-root').style.display = 'flex'; return; }
+
+  /* ---------- 共用样式 ---------- */
+  if (!document.getElementById('wx-bagx-css')) {
+    var st = document.createElement('style');
+    st.id = 'wx-bagx-css';
+    st.textContent = [
+      '.wx-pane{position:fixed;top:20px;left:20px;right:20px;bottom:20px;background:#fff;border-radius:12px;box-shadow:0 12px 48px rgba(15,23,42,.35);z-index:2147483000;display:none;flex-direction:column;font:13px/1.5 "Microsoft YaHei",Arial,sans-serif;color:#1f2937;overflow:hidden}',
+      '.wx-hd{display:flex;align-items:center;gap:8px;padding:11px 16px;background:#0f172a;color:#fff;flex-wrap:wrap}',
+      '.wx-hd-t{font-size:16px;font-weight:700;margin-right:8px}',
+      '.wx-btn{padding:6px 12px;border-radius:6px;border:1px solid #475569;background:#1e293b;color:#cbd5e1;cursor:pointer;font-size:12.5px}',
+      '.wx-btn-p{padding:6px 16px;border-radius:6px;border:0;background:#2563eb;color:#fff;cursor:pointer;font-weight:700;font-size:12.5px}',
+      '.wx-x{margin-left:auto;padding:4px 10px;border-radius:6px;border:1px solid #475569;background:transparent;color:#cbd5e1;cursor:pointer;font-size:15px}',
+      '.wx-tip{padding:6px 16px;background:#f8fafc;border-bottom:1px solid #e5e7eb;font-size:12px;color:#64748b}',
+      '.wx-bar{padding:10px 16px;border-bottom:1px solid #e5e7eb;background:#fff;font-size:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}',
+      '.wx-lab{color:#475569;font-weight:700}',
+      '.wx-in{padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;width:118px}',
+      '.wx-sel{padding:5px 8px;border:1px solid #d1d5db;border-radius:6px;background:#fff;font-size:12px}',
+      '.wx-ta{width:100%;height:80px;padding:8px 10px;border:1px solid #d1d5db;border-radius:8px;font:13px/1.6 Consolas,Monaco,monospace;resize:vertical;margin-top:8px}',
+      '.wx-body{flex:1;overflow:auto;padding:12px 16px;background:#f5f7fb}',
+      '.wx-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px;margin-bottom:12px}',
+      '.wx-card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px}',
+      '.wx-cl{font-size:12px;color:#64748b}',
+      '.wx-cv{font-size:21px;font-weight:700}',
+      '.wx-panel{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:12px;margin-bottom:12px}',
+      '.wx-ph{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}',
+      '.wx-pt{font-weight:700}',
+      '.wx-note{font-size:12px;color:#94a3b8}',
+      '.wx-tw{overflow:auto;max-height:60vh}',
+      '.wx-tbl{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}',
+      '.wx-tbl th{position:sticky;top:0;background:#f1f5f9;padding:8px 10px;text-align:left;border-bottom:1px solid #e5e7eb;color:#475569;font-weight:700}',
+      '.wx-tbl td{padding:6px 10px;border-bottom:1px solid #f1f5f9}',
+      '.wx-empty{padding:20px;text-align:center;color:#94a3b8}',
+      '.wx-red{color:#dc2626}',
+      '.wx-miss{max-height:110px;overflow:auto;font:12px/1.8 Consolas,Monaco,monospace;color:#b91c1c;white-space:pre-wrap}',
+      '.wx-caret{display:inline-block;width:12px;color:#94a3b8;font-size:11px;margin-right:4px}',
+      '.wx-ph{cursor:pointer;user-select:none}',
+      '.wx-ph:hover .wx-pt{color:#2563eb}',
+      '.wx-ph{flex-wrap:nowrap}',
+      '.wx-ph .wx-pt{white-space:nowrap}',
+      '.wx-ph .wx-note{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.wx-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:10px;margin-bottom:12px}',
+      '.wx-navc{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:9px 12px;cursor:pointer}',
+      '.wx-navc b{display:block;font-size:13px;color:#0f172a;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.wx-navc span{display:block;font-size:11.5px;color:#94a3b8;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.wx-navc:hover{border-color:#93c5fd}',
+      '.wx-navc.on{border-color:#2563eb;background:#eff6ff}',
+      '.wx-navc.on b{color:#1d4ed8}',
+      '.wx-f{margin-left:auto;padding:3px 8px;border:1px solid #d1d5db;border-radius:6px;font-size:12px;width:132px;outline:none}',
+      '.wx-f:focus{border-color:#2563eb}',
+    ].join('');
+    (document.head || document.body).appendChild(st);
+  }
+
+  /* ---------- 共用函数 ---------- */
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function postForm(api, params) {
+    var body = Object.keys(params).map(function (k) {
+      return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+    }).join('&');
+    return fetch(api, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8', 'X-Requested-With': 'XMLHttpRequest' },
+      body: body
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    });
+  }
+
+  function num(v) { var n = parseFloat(v); return isNaN(n) ? 0 : n; }
+  function r2(v) { return Math.round(v * 100) / 100; }
+  function stamp() { return new Date().toISOString().slice(0, 10); }
+  function mBind(v) { return v === 1 || v === '1' ? '已绑定' : '待绑定'; }
+  function mConf(v) { return v === 1 || v === '1' ? '已确认' : '待确认'; }
+  function mStat(v) { return v === 1 || v === '1' ? '装箱完成' : '未完成'; }
+
+  function dstr(d) {
+    var m = d.getMonth() + 1, day = d.getDate();
+    return d.getFullYear() + '/' + (m < 10 ? '0' + m : m) + '/' + (day < 10 ? '0' + day : day);
+  }
+
+  function table(headers, rows) {
+    var t = el('table', 'wx-tbl');
+    var thead = el('thead'), tr = el('tr');
+    headers.forEach(function (h) { tr.appendChild(el('th', null, h)); });
+    thead.appendChild(tr); t.appendChild(thead);
+    var tb = el('tbody');
+    if (!rows.length) {
+      var r0 = el('tr'), c0 = el('td', 'wx-empty', '暂无数据');
+      c0.colSpan = headers.length; r0.appendChild(c0); tb.appendChild(r0);
+    }
+    rows.forEach(function (cells) {
+      var r = el('tr');
+      cells.forEach(function (c) {
+        var td = el('td');
+        if (c && typeof c === 'object') { td.textContent = c.text == null ? '' : String(c.text); if (c.cls) td.className = c.cls; }
+        else td.textContent = c == null ? '' : String(c);
+        r.appendChild(td);
+      });
+      tb.appendChild(r);
+    });
+    t.appendChild(tb);
+    return t;
+  }
+
+  function panel(title, note, tbl, maxH) {
+    var p = el('div', 'wx-panel');
+    var h = el('div', 'wx-ph');
+    var caret = el('span', 'wx-caret', '▸');
+    var tt = el('div', 'wx-pt', title);
+    h.appendChild(caret);
+    h.appendChild(tt);
+    if (note) h.appendChild(el('span', 'wx-note', note));
+    p.appendChild(h);
+    /* 表头右侧的筛选框：按关键字筛行，不重算数据 */
+    var flt = document.createElement('input');
+    flt.className = 'wx-f';
+    flt.placeholder = '筛选';
+    flt.addEventListener('click', function (e) { e.stopPropagation(); });
+    flt.addEventListener('input', function () {
+      var kw = (flt.value || '').trim().toLowerCase();
+      [].slice.call(p.querySelectorAll('tbody tr')).forEach(function (tr) {
+        tr.style.display = (!kw || tr.textContent.toLowerCase().indexOf(kw) >= 0) ? '' : 'none';
+      });
+      if (kw && w.style.display === 'none') { w.style.display = 'block'; caret.textContent = '▾'; open = true; }
+    });
+    h.appendChild(flt);
+    var w = el('div', 'wx-tw');
+    if (maxH) w.style.maxHeight = maxH;
+    w.appendChild(tbl);
+    w.style.display = 'none';
+    p.style.padding = '9px 12px';
+    p.appendChild(w);
+    var open = false;
+    h.addEventListener('click', function () {
+      open = !open;
+      w.style.display = open ? 'block' : 'none';
+      caret.textContent = open ? '▾' : '▸';
+    });
+    p.__setOpen = function (v) {
+      open = !!v;
+      w.style.display = open ? 'block' : 'none';
+      caret.textContent = open ? '▾' : '▸';
+    };
+    return p;
+  }
+
+  function csv(rows, filename) {
+    var esc = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; };
+    var txt = '\ufeff' + rows.map(function (r) { return r.map(esc).join(','); }).join('\r\n');
+    var blob = new Blob([txt], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  }
+
+  function shell(title, tipText, btns) {
+    var root = el('div', 'wx-pane');
+    var hd = el('div', 'wx-hd');
+    hd.appendChild(el('div', 'wx-hd-t', title));
+    btns.forEach(function (b) { hd.appendChild(b); });
+    var x = el('button', 'wx-x', '×');
+    x.addEventListener('click', function () { root.style.display = 'none'; });
+    hd.appendChild(x);
+    var tip = el('div', 'wx-tip', tipText);
+    var bar = el('div', 'wx-bar');
+    var body = el('div', 'wx-body');
+    root.appendChild(hd); root.appendChild(tip); root.appendChild(bar); root.appendChild(body);
+    return { root: root, tip: tip, bar: bar, body: body, x: x };
+  }
+
+  function setTip(tip, t, err) {
+    tip.textContent = t;
+    tip.style.background = err ? '#fef2f2' : '#f8fafc';
+    tip.style.color = err ? '#b91c1c' : '#64748b';
+  }
+
+  function card(parent, label, value, color) {
+    var b = el('div', 'wx-card');
+    b.appendChild(el('div', 'wx-cl', label));
+    var v = el('div', 'wx-cv', String(value));
+    v.style.color = color;
+    b.appendChild(v);
+    parent.appendChild(b);
+  }
+
+  function cardBox() { return el('div', 'wx-cards'); }
+
+
+  /* ---------- 接口 & 颜色口径 ---------- */
+  var BAG7 = '/dataQuery/findPageByCallId?id=FIND_TAB_BAG7';
+  var WH = '/dataQuery/findPageByCallId?id=FIND_WAREHOUSE_ORDER';
+  var TAPE_COLORS = ['红', '黄', '蓝', '绿', '黑', '白', '紫', '粉', '橙', '灰', '棕'];
+  var LABELS = [
+    ['电池标 / 带电', /电池|带电/],
+    ['COLISSIMO', /colissimo/i],
+    ['LTH', /lth/i],
+    ['UBI', /ubi/i],
+    ['ES标 / Correos', /correos|es标/i],
+    ['GLS', /gls/i],
+    ['菜鸟 cainiao', /cainiao/i],
+    ['PT标', /pt标/i],
+    ['GFS', /gfs/i]
+  ];
+
+  /* 按出现顺序把颜色全取出来（重复的也保留：红红绿 就是 红红绿） */
+  function colorsOf(t) {
+    t = t == null ? '' : String(t);
+    var hit = [];
+    TAPE_COLORS.forEach(function (c) {
+      var i = t.indexOf(c); while (i >= 0) { hit.push({ c: c, i: i }); i = t.indexOf(c, i + 1); }
+    });
+    hit.sort(function (a, b) { return a.i - b.i; });
+    return hit.map(function (h) { return h.c; }).join('');
+  }
+
+  /* 外箱要求里的组合：每个括号（）算一个组合，一个括号里几种颜色就是一整条 */
+  function combosOf(t) {
+    var s = t == null ? '' : String(t);
+    var out = [], seen = {};
+    var re = /[（(]([^）)]*)[）)]/g, m;
+    while ((m = re.exec(s))) {
+      var c = colorsOf(m[1]);
+      if (c && !seen[c]) { seen[c] = 1; out.push(c); }
+    }
+    if (!out.length) {
+      var one = colorsOf(s);
+      if (one) out.push(one);
+    }
+    return out;
+  }
+
+  /* 去重版（同色只留一个）：绿色+紫色胶带 → 绿紫 */
+  function colorCombo(t) {
+    var s = colorsOf(t), seen = {}, o = [];
+    s.split('').forEach(function (c) { if (!seen[c]) { seen[c] = 1; o.push(c); } });
+    return o.join('');
+  }
+
+  /* 胶带口径：一箱有速量货就记紫黑，没有速量货就记红绿 */
+  function tapeKind(t) {
+    var s = t == null ? '' : String(t);
+    if (/速量货/.test(s)) return '紫黑';
+    if (/红|绿/.test(s)) return '红绿';
+    if (/紫|黑/.test(s)) return '紫黑';
+    var c = colorCombo(s);
+    return c || '（未写颜色）';
+  }
+
+  /* ================= 2. 航空主单绑定（粘主单号 → 箱号 + 客户代码） ================= */
+  var airState = { rows: [], codes: {}, byBag: {}, loading: false, custLoaded: false };
+
+  function buildAir() {
+    var btnRun = el('button', 'wx-btn-p', '查询');
+    var btnDet = el('button', 'wx-btn', '导出箱明细');
+    var btnCust = el('button', 'wx-btn', '导出客户统计');
+    var btnUn = el('button', 'wx-btn', '导出待绑定箱号');
+    var S = shell('航空主单绑定（粘主单号 → 箱数 + 客户代码）',
+      '粘航空主单号（如 LHR261230C001）点查询：自动取这票下面的所有箱子，再按箱号查出客户代码，给出外箱要求分组和客户统计。箱号也能粘，自动认。', [btnRun, btnDet, btnCust, btnUn]);
+    S.root.id = 'lb-air-root';
+
+    S.bar.appendChild(el('span', 'wx-lab', '按：'));
+    var selMode = el('select', 'wx-sel');
+    [['auto', '自动识别'], ['BAG_NO', '箱号'], ['AVIATION_NO', '航空主单号']].forEach(function (p) {
+      var o = document.createElement('option'); o.value = p[0]; o.textContent = p[1]; selMode.appendChild(o);
+    });
+    S.bar.appendChild(selMode);
+    S.bar.appendChild(el('span', 'wx-lab', '状态：'));
+    var selBind = el('select', 'wx-sel');
+    [['', '全部'], ['0', '待绑定'], ['1', '已绑定']].forEach(function (p) {
+      var o = document.createElement('option'); o.value = p[0]; o.textContent = p[1]; selBind.appendChild(o);
+    });
+    S.bar.appendChild(selBind);
+    S.bar.appendChild(el('span', 'wx-lab', '录入日期：'));
+    var d1 = el('input', 'wx-in'), d2 = el('input', 'wx-in');
+    d1.placeholder = '可空'; d2.placeholder = '可空';
+    S.bar.appendChild(d1); S.bar.appendChild(el('span', null, '至')); S.bar.appendChild(d2);
+    var cnt = el('span', 'wx-note', '已输入 0 个');
+    S.bar.appendChild(cnt);
+    var ta = el('textarea', 'wx-ta');
+    ta.placeholder = '每行一个，也可逗号分隔，直接粘就行：\nLHR261230C001、AMS261228-3（航空主单号）\nWFRGF-00000241-P（箱号）';
+    S.bar.appendChild(ta);
+
+    var navWrap = el('div', 'wx-nav');
+    var cards = cardBox();
+    var tapeWrap = el('div');
+    var custWrap = el('div');
+    var detWrap = el('div');
+    var tripWrap = el('div');
+    var chkWrap = el('div');
+    S.body.appendChild(cards);
+    S.body.appendChild(navWrap);
+    S.body.appendChild(custWrap);
+    S.body.appendChild(tapeWrap);
+    S.body.appendChild(detWrap);
+    S.body.appendChild(tripWrap);
+    S.body.appendChild(chkWrap);
+
+    var COLS = [
+      ['箱号', 'BAG_NO'], ['仓库', 'REGISTER_SITE'], ['件数', 'PIECE_NUMBER'], ['重量(kg)', 'WEIGHT'],
+      ['外箱要求', 'TAPE_COLOR'], ['箱子规格', 'BOX_SIZI'], ['航空号', 'AVIATION_NO'], ['绑定', 'BL_RECHECK_AVIATION'],
+      ['绑定员工', 'RECHECK_AVIATION_MAN'], ['绑定时间', 'RECHECK_AVIATION_DATE'], ['确认', 'BL_CONFIRM'],
+      ['装箱', 'STATUS'], ['产品名称', 'LINE_NAME'], ['渠道', 'SHIPPING_CHANNEL'], ['录入时间', 'REGISTER_DATE']
+    ];
+
+    function parseList() {
+      var raw = ta.value || '';
+      var list = raw.split(/[\s,;，、\r\n]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      var seen = {}, out = [];
+      list.forEach(function (s) { if (!seen[s]) { seen[s] = 1; out.push(s); } });
+      return out;
+    }
+
+    function val(r, k) {
+      if (k === 'BL_RECHECK_AVIATION') return mBind(r[k]);
+      if (k === 'BL_CONFIRM') return mConf(r[k]);
+      if (k === 'STATUS') return mStat(r[k]);
+      var v = r[k];
+      return v == null ? '' : v;
+    }
+
+    /* ---- 胶带 / 外箱要求 ---- */
+    function renderTape(list) {
+      tapeWrap.innerHTML = '';
+      var bags = list.length;
+
+      /* 主表：按外箱要求原文分组（原样，不改写、不合并写法） */
+      var gm = {}, order = [];
+      list.forEach(function (r) {
+        var raw = (r.TAPE_COLOR == null ? '' : String(r.TAPE_COLOR)).trim();
+        var k = raw || '（未写颜色）';
+        if (!gm[k]) { gm[k] = { n: 0, bags: {} }; order.push(k); }
+        var d = gm[k];
+        d.n++;
+        var bag = r.BAG_NO || '';
+        var byBag = airState.byBag[bag];
+        if (byBag) {
+          /* 按箱数算：这个客户代码占了这组里几箱 */
+          Object.keys(byBag.customers).forEach(function (c) {
+            d.bags[c] = (d.bags[c] || 0) + 1;
+          });
+        } else if (bag) {
+          d.bags['(未查到客户)'] = (d.bags['(未查到客户)'] || 0) + 1;
+        }
+      });
+      var grows = order.map(function (k) {
+        var d = gm[k];
+        var cs = Object.keys(d.bags).sort(function (a, b) { return d.bags[b] - d.bags[a]; });
+        var ctxt = cs.map(function (c) { return c + '×' + d.bags[c]; }).join('，') || '—';
+        return [k, d.n, cs.length > 1 ? { text: ctxt, cls: 'wx-red' } : ctxt];
+      }).sort(function (a, b) { return b[1] - a[1]; });
+      tapeWrap.appendChild(panel('② 这票的外箱要求（胶带颜色）统计', '按原文原样分组；共 ' + order.length + ' 种写法、合计 ' + bags + ' 箱；箱内客户代码列的数字是占箱数；红字=混箱（一箱里多个客户代码）',
+        table(['外箱要求（原文）', '箱数', '箱内客户代码（箱数）'], grows)));
+
+
+      var lrows = LABELS.map(function (p) {
+        var n = 0, pc = 0;
+        list.forEach(function (r) { if (p[1].test(r.TAPE_COLOR || '')) { n++; pc += num(r.PIECE_NUMBER); } });
+        return [p[0], n, pc];
+      }).filter(function (r) { return r[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
+
+      /* 清关行 / 目的港：从「快件清单-仓库」带出来的 */
+      function aggBy(key) {
+        var m = {};
+        list.forEach(function (r) {
+          var b = airState.byBag[r.BAG_NO || ''];
+          var v = (b && b[key]) || '(未查到)';
+          if (!m[v]) m[v] = { n: 0, p: 0 };
+          m[v].n++; m[v].p += num(r.PIECE_NUMBER);
+        });
+        return Object.keys(m).map(function (k) { return [k, m[k].n, m[k].p]; }).sort(function (a, b) { return b[1] - a[1]; });
+      }
+
+      var box3 = el('div');
+      box3.appendChild(table(['附加要求 / 标签', '箱数', '件数'], lrows));
+      [['清关行', 'clr'], ['目的港', 'dest']].forEach(function (it) {
+        var h = el('div', 'wx-pt', it[0]);
+        h.style.margin = '14px 0 6px';
+        box3.appendChild(h);
+        box3.appendChild(table([it[0] + '代码 / 名称', '箱数', '件数'], aggBy(it[1])));
+      });
+      tapeWrap.appendChild(panel('③ 这票的附加要求 / 清关行 / 目的港', '标签从外箱要求文字里认；清关行、目的港从「快件清单-仓库」带的',
+        box3, '34vh'));
+    }
+
+
+    /* ---- 客户代码（按箱号查仓库清单） ---- */
+    function renderCust(list) {
+      custWrap.innerHTML = '';
+      var codes = airState.codes, byBag = airState.byBag;
+      var keys = Object.keys(codes).sort(function (a, b) { return codes[b].n - codes[a].n; });
+      var total = 0;
+      keys.forEach(function (k) { total += codes[k].n; });
+      var crow = keys.map(function (k) {
+        var d = codes[k];
+        return [k, d.n, Object.keys(d.bags).length, r2(d.kg), total ? r2(d.n / total * 100) + '%' : '0%'];
+      });
+      custWrap.appendChild(panel('④ 这票的客户代码统计', '共 ' + keys.length + ' 个客户，' + total + ' 票',
+        table(['客户代码', '票数', '涉及箱数', '重量(kg)', '票数占比'], crow), '30vh'));
+
+      var bkeys = Object.keys(byBag).sort();
+      var brow = bkeys.map(function (k) {
+        var d = byBag[k];
+        var cs = Object.keys(d.customers).sort(function (a, b) { return d.customers[b] - d.customers[a]; });
+        return [k, cs.map(function (c) { return c + '×' + d.customers[c]; }).join('，'), cs.length, d.count, r2(d.kg)];
+      });
+      custWrap.appendChild(panel('⑤ 每个箱子里有哪些客户代码', 'C00001×14 表示该客户在这箱里有 14 票',
+        table(['箱号', '客户代码（票数）', '客户数', '票数', '重量(kg)'], brow), '30vh'));
+    }
+
+    /* ---- ⑧ 现场核对：只看胶带颜色对不对，按组合比数量，不列箱 ---- */
+    var chk = { last: null };
+    var taSite, chkOut;
+
+    function setKey(s) { return String(s || '').split('').sort().join(''); }
+
+    function runCheck() {
+      if (!airState.rows.length) { setTip(S.tip, '先查询主单，再填现场数量', true); return; }
+      var want = {}, order = [];
+      (taSite.value || '').split(/[\r\n;；,，]+/).forEach(function (line) {
+        line = line.trim(); if (!line) return;
+        var p = line.split(/[=＝:：\s]+/).filter(Boolean);
+        if (p.length < 2) return;
+        var cname = colorsOf(p[0]);
+        if (!cname) return;
+        var k = setKey(cname);
+        if (!want[k]) { want[k] = { label: cname, n: 0 }; order.push(k); }
+        want[k].n += num(p.slice(1).join(''));
+      });
+      if (!order.length) { setTip(S.tip, '现场数量照「组合=箱数」写，一行一条，例如 红绿=38', true); return; }
+
+      /* 系统这边按「每个括号算一个组合」数箱：一箱有两个写法就各进一次 */
+      var have = {}, haveOrder = [];
+      airState.rows.forEach(function (r) {
+        var cs = combosOf(r.TAPE_COLOR || '');
+        if (!cs.length) cs = ['（无颜色）'];
+        cs.forEach(function (cname) {
+          var k = setKey(cname);
+          if (!have[k]) { have[k] = { label: cname, n: 0 }; haveOrder.push(k); }
+          have[k].n++;
+        });
+      });
+
+      var all = order.slice();
+      var rows = [], diffN = 0, sameN = 0, wSum = 0, hSum = 0;
+      var seen = {};
+      all.forEach(function (k) {
+        if (seen[k]) return; seen[k] = 1;
+        var w = want[k], h = have[k];
+        var dn = (h ? h.n : 0) - (w ? w.n : 0);
+        var label = h ? h.label : (w ? w.label : '—');
+        if (w && h) { if (dn === 0) sameN++; else diffN++; } else diffN++;
+        wSum += w ? w.n : 0; hSum += h ? h.n : 0;
+        rows.push([label, w ? w.n : 0, h ? h.n : 0, dn === 0 ? { text: '对', cls: '' } : { text: (dn > 0 ? '+' : '') + dn, cls: 'wx-red' }]);
+      });
+      rows.sort(function (a, b) { return b[2] - a[2]; });
+      rows.push(['合计（箱数）', wSum, airState.rows.length,
+        wSum === airState.rows.length ? '对' : { text: (airState.rows.length - wSum > 0 ? '+' : '') + (airState.rows.length - wSum), cls: 'wx-red' }]);
+
+      chkOut.innerHTML = '';
+      var sum = el('div', 'wx-note');
+      sum.style.margin = '0 0 8px';
+      sum.textContent = '系统 ' + airState.rows.length + ' 箱；现场报了 ' + wSum + ' 箱，' + order.length + ' 种组合'
+        + '；数量对得上的 ' + sameN + ' 种，对不上的 ' + diffN + ' 种'
+        + (wSum !== airState.rows.length ? '；现场箱数和系统不一致，差 ' + (wSum - airState.rows.length) + ' 箱' : '');
+      chkOut.appendChild(sum);
+      chkOut.appendChild(table(['胶带组合', '现场箱数', '系统箱数', '差异（系统-现场）'], rows));
+
+      /* 系统里有、现场没报的组合，单独点一下 */
+      var miss = haveOrder.filter(function (k) { return order.indexOf(k) < 0; })
+        .map(function (k) { return have[k].label + '（' + have[k].n + '箱）'; });
+      if (miss.length) {
+        var mn = el('div', 'wx-note');
+        mn.style.margin = '8px 0 0';
+        mn.textContent = '系统里还有这些组合现场没报：' + miss.join('、');
+        chkOut.appendChild(mn);
+      }
+
+      chk.last = [['胶带组合', '现场箱数', '系统箱数', '差异（系统-现场）']].concat(rows.map(function (r) {
+        return r.map(function (c) { return (c && typeof c === 'object') ? c.text : c; });
+      }));
+      setTip(S.tip, '核对完成：系统 ' + airState.rows.length + ' 箱，现场 ' + wSum + ' 箱；' + sameN + ' 种组合数量一致，' + diffN + ' 种不一致');
+    }
+
+    function exportCheck() {
+      if (!chk.last) { setTip(S.tip, '先点「核对」', true); return; }
+      csv(chk.last, '胶带颜色核对_' + stamp() + '.csv');
+      setTip(S.tip, '已导出颜色核对结果');
+    }
+
+    function buildCheck() {
+      chkWrap.innerHTML = '';
+      var box = el('div');
+      taSite = el('textarea', 'wx-ta');
+      taSite.style.height = '78px';
+      taSite.placeholder = '现场报的胶带颜色，一行一条「组合=箱数」：\n红绿=38\n红=20\n红蓝=6\n颜色写红黄蓝绿黑白紫粉就行';
+      box.appendChild(taSite);
+
+      var row = el('div');
+      row.style.margin = '8px 0';
+      var bOk = el('button', 'wx-btn-p', '核对');
+      row.appendChild(bOk);
+      var bExp = el('button', 'wx-btn', '导出核对结果');
+      bExp.style.marginLeft = '8px';
+      row.appendChild(bExp);
+      box.appendChild(row);
+
+      chkOut = el('div');
+      box.appendChild(chkOut);
+      bOk.addEventListener('click', runCheck);
+      bExp.addEventListener('click', exportCheck);
+      chkWrap.appendChild(panel('⑧ 现场核对（只看胶带颜色）',
+        '填现场报的颜色组合和箱数，和系统按箱算的颜色组合比数量；只给组合和箱数，不列箱', box, '50vh'));
+    }
+    function render() {
+      var list = airState.rows;
+      var bags = 0, pcs = 0, kg = 0, bound = 0, conf = 0, airSet = {}, codeSet = {};
+      list.forEach(function (r) {
+        bags++; pcs += num(r.PIECE_NUMBER); kg += num(r.WEIGHT);
+        if (Number(r.BL_RECHECK_AVIATION) === 1) bound++;
+        if (Number(r.BL_CONFIRM) === 1) conf++;
+        airSet[r.AVIATION_NO || '(未绑定)'] = 1;
+      });
+      var tickets = 0;
+      Object.keys(airState.codes).forEach(function (k) { tickets += airState.codes[k].n; codeSet[k] = 1; });
+
+      cards.innerHTML = '';
+      card(cards, '箱数', bags, '#0f172a');
+      card(cards, '总件数', pcs, '#2563eb');
+      card(cards, '总重量(kg)', r2(kg), '#16a34a');
+      card(cards, '已绑定', bound, '#0ea5e9');
+      card(cards, '待绑定', bags - bound, (bags - bound) ? '#dc2626' : '#16a34a');
+      card(cards, '客户代码数', Object.keys(codeSet).length, '#7c3aed');
+      card(cards, '客户票数', tickets, '#d97706');
+
+      renderCust(list);
+      renderTape(list);
+
+      detWrap.innerHTML = '';
+      var shown = list.slice(0, 200).map(function (r) {
+        return COLS.map(function (c) {
+          var v = val(r, c[1]);
+          return (c[1] === 'BL_RECHECK_AVIATION' && v === '待绑定') ? { text: v, cls: 'wx-red' } : v;
+        });
+      });
+      detWrap.appendChild(panel('⑥ 箱号明细', list.length > 200 ? '只显示前 200 箱，完整的点「导出箱明细」' : '',
+        table(COLS.map(function (c) { return c[0]; }), shown), '28vh'));
+
+      var tm = {};
+      list.forEach(function (r) {
+        var k = r.AVIATION_NO || '(未绑定)';
+        if (!tm[k]) tm[k] = { n: 0, p: 0, kg: 0, conf: 0 };
+        var d = tm[k];
+        d.n++; d.p += num(r.PIECE_NUMBER); d.kg += num(r.WEIGHT);
+        if (Number(r.BL_CONFIRM) === 1) d.conf++;
+      });
+      var rows = Object.keys(tm).map(function (k) {
+        var d = tm[k];
+        return [k, d.n, d.p, r2(d.kg), d.conf, d.n - d.conf];
+      }).sort(function (a, b) { return b[1] - a[1]; });
+      tripWrap.innerHTML = '';
+      tripWrap.appendChild(panel('⑦ 按航空主单号汇总', '（未绑定）那行就是还没上主单的箱子',
+        table(['航空主单号', '箱数', '件数', '重量(kg)', '已确认箱', '待确认箱'], rows), '18vh'));
+
+      syncNav();
+    }
+
+    /* 把下面几张表收成一个个小框，点哪个展开哪个 */
+    function syncNav() {
+      var panels = [].slice.call(S.body.querySelectorAll('.wx-panel'));
+      navWrap.innerHTML = '';
+      panels.forEach(function (p, i) {
+        p.style.display = 'none';
+        if (p.__setOpen) p.__setOpen(false);
+        var tt = p.querySelector('.wx-pt'), nt = p.querySelector('.wx-note');
+        var c = el('div', 'wx-navc');
+        c.appendChild(el('b', null, tt ? tt.textContent.replace(/^[①-⑦②\-0-9]+ ?/, '') : ''));
+        c.appendChild(el('span', null, nt ? nt.textContent : ''));
+        c.addEventListener('click', function () {
+          var wasOn = p.style.display !== 'none';
+          panels.forEach(function (q) { q.style.display = 'none'; if (q.__setOpen) q.__setOpen(false); });
+          [].slice.call(navWrap.children).forEach(function (x) { x.classList.remove('on'); });
+          if (!wasOn) {
+            p.style.display = 'block';
+            if (p.__setOpen) p.__setOpen(true);
+            c.classList.add('on');
+            S.body.scrollTop = Math.max(0, p.offsetTop - S.body.offsetTop - 8);
+          }
+        });
+        navWrap.appendChild(c);
+        if (i === 0) setTimeout(function () { c.click(); }, 0);
+      });
+    }
+
+    /* 判断一个粘贴值更像航空主单号还是箱号：主单号也可能带「-」（AMS261228-3），不能只看有没有「-」 */
+    function guessAir(v) {
+      var s = String(v || '').trim().toUpperCase();
+      if (/^[A-Z]{2,8}\d?-\d{7,9}/.test(s)) return false;
+      if (/^[A-Z]{2,4}\d{6}/.test(s)) return true;
+      return s.indexOf('-') < 0;
+    }
+
+    function params(mode, values, pi, s, e) {
+      return {
+        ORDER_TYPE: mode, INPUT_VALUES: '',
+        BAG_NO: mode === 'BAG_NO' ? values : '',
+        AVIATION_NO: mode === 'AVIATION_NO' ? values : '',
+        REGISTER_DATE: (s && e) ? JSON.stringify({ start: s + ' 00:00:00', end: e + ' 23:59:59' }) : '',
+        BILL_CODE: '', REGISTER_SITE: '', BL_RECHECK_AVIATION: selBind.value, LINE_CODE: '', FINAL_SERVICE_NAME: '',
+        pageIndex: pi, pageSize: 500, sortField: '', sortOrder: ''
+      };
+    }
+
+    function whParams(values, pi) {
+      return {
+        ORDER_TYPE1: 'BAG_NO_OLD', BAG_NO_OLD: values, AIR_NO_OLD: '', AVIATION_NO: '',
+        DATE: 'CREATE_DATE', DATE_RANGE: '', CREATE_DATE: '',
+        LINE_NO: '', REGISTER_SITE_CODE: '', BELONG_SALER_OLD: '', ORDER_STATUS: '',
+        PRODUCT_FIRST_CODE: '', SERVICE_CODE: '', CUSTOMER_CODE: '', COUNTRY: '',
+        pageIndex: pi, pageSize: 500, sortField: '', sortOrder: ''
+      };
+    }
+
+    /* 拿箱号去快件清单-仓库查客户代码 */
+    async function loadCustomers(bags) {
+      var codes = {}, byBag = {};
+      if (!bags.length) return { codes: codes, byBag: byBag };
+      if (bags.length > 500) { setTip(S.tip, '箱子超过 500 个，客户代码统计先跳过（可以缩小范围再查）', true); return { codes: codes, byBag: byBag }; }
+      var chunks = Math.ceil(bags.length / 30);
+      for (var ci = 0; ci < chunks; ci++) {
+        var chunk = bags.slice(ci * 30, (ci + 1) * 30);
+        var total = 1, pi = 0, got = 0;
+        while (got < total && pi < 60) {
+          setTip(S.tip, '正在按箱号查客户代码 第 ' + (ci + 1) + ' / ' + chunks + ' 批（' + chunk.length + ' 箱），已取 ' + got + ' 票');
+          var j;
+          try {
+            j = await postForm(WH, whParams(chunk.join(','), pi));
+          } catch (err) {
+            break;
+          }
+          total = j.total || 0;
+          (j.data || []).forEach(function (r) {
+            got++;
+            var bag = r.BAG_NO || '(空)';
+            var code = r.CUSTOMER_OUTER_CODE || '(空)';
+            if (!codes[code]) codes[code] = { n: 0, kg: 0, bags: {} };
+            codes[code].n++; codes[code].kg += num(r.WEIGHT); codes[code].bags[bag] = (codes[code].bags[bag] || 0) + 1;
+            if (!byBag[bag]) byBag[bag] = { customers: {}, count: 0, kg: 0, clr: '', dest: '' };
+            if (!byBag[bag].clr) byBag[bag].clr = r.CLEARANCE_NICK || '';
+            if (!byBag[bag].dest) byBag[bag].dest = r.DESTINATION_PORT || '';
+            byBag[bag].customers[code] = (byBag[bag].customers[code] || 0) + 1;
+            byBag[bag].count++; byBag[bag].kg += num(r.WEIGHT);
+          });
+          pi++;
+          if (!(j.data || []).length) break;
+        }
+      }
+      return { codes: codes, byBag: byBag };
+    }
+
+    async function run() {
+      if (airState.loading) return;
+      var list = parseList();
+      var mode = selMode.value;
+      var s = (d1.value || '').trim().replace(/-/g, '/'), e = (d2.value || '').trim().replace(/-/g, '/');
+      var hasDate = !!(s && e);
+      if (!list.length && !hasDate) { setTip(S.tip, '把航空主单号或箱号粘进来，只管粘，自动认', true); return; }
+      if (list.length > 5000) { setTip(S.tip, '一次最多 5000 个', true); return; }
+
+      var hitVal = {};
+      var groups = [];
+      if (!list.length) groups.push({ field: '', values: [], name: '按日期' });
+      else if (mode === 'auto') {
+        /* 航空主单号也可能带「-」（AMS261228-3），所以按格式认，不按有没有「-」认 */
+        var bgs = [], airs = [];
+        list.forEach(function (v) {
+          if (guessAir(v)) airs.push(v); else bgs.push(v);
+        });
+        if (bgs.length) groups.push({ field: 'BAG_NO', values: bgs, name: '箱号' });
+        if (airs.length) groups.push({ field: 'AVIATION_NO', values: airs, name: '航空主单号' });
+      } else groups.push({ field: mode, values: list, name: mode === 'BAG_NO' ? '箱号' : '航空主单号' });
+
+      airState.loading = true; btnRun.disabled = true;
+      var out = [], seen = {}, zero = [];
+      try {
+        for (var gi = 0; gi < groups.length; gi++) {
+          var g = groups[gi];
+          if (!g.values.length) {
+            var t0 = 1, p0 = 0;
+            while (out.length < t0 && p0 < 60) {
+              setTip(S.tip, '正在按日期取箱子 第 ' + (p0 + 1) + ' 批，已取 ' + out.length + ' 箱');
+              var j0 = await postForm(BAG7, params('', '', p0, s, e));
+              t0 = j0.total || 0;
+              (j0.data || []).forEach(function (r) { out.push(r); });
+              p0++;
+              if (!(j0.data || []).length) break;
+            }
+            continue;
+          }
+          var chunks = Math.ceil(g.values.length / 50);
+          var found = 0;
+          for (var ci = 0; ci < chunks; ci++) {
+            var chunk = g.values.slice(ci * 50, (ci + 1) * 50);
+            var gotR = [], tot = 1, p2 = 0;
+            while (gotR.length < tot && p2 < 40) {
+              setTip(S.tip, '正在查' + g.name + ' 第 ' + (ci + 1) + ' / ' + chunks + ' 批（' + chunk.length + ' 个），已取 ' + gotR.length + ' 箱');
+              var j = await postForm(BAG7, params(g.field, chunk.join(','), p2, s, e));
+              tot = j.total || 0;
+              (j.data || []).forEach(function (r) { gotR.push(r); });
+              p2++;
+              if (!(j.data || []).length) break;
+            }
+            gotR.forEach(function (r) {
+              var k = r.BAG_NO || '';
+              if (k && !seen[k]) { seen[k] = 1; out.push(r); }
+            });
+            chunk.forEach(function (v) {
+              var ok = gotR.some(function (r) {
+                var fv = g.field === 'BAG_NO' ? (r.BAG_NO || '') : (r.AVIATION_NO || '');
+                return String(fv).toUpperCase() === v.toUpperCase();
+              });
+              if (ok) hitVal[v] = 1;
+            });
+            found += gotR.length;
+          }
+        }
+
+        /* 认错字段的，换个字段再试一次（主单号带「-」/箱号格式不标准时兜底） */
+        var rest = list.filter(function (v) { return !hitVal[v]; });
+        if (rest.length) {
+          var altGroups = {};
+          rest.forEach(function (v) {
+            var af = (mode === 'auto') ? (guessAir(v) ? 'BAG_NO' : 'AVIATION_NO')
+              : (mode === 'BAG_NO' ? 'AVIATION_NO' : 'BAG_NO');
+            (altGroups[af] = altGroups[af] || []).push(v);
+          });
+          var afKeys = Object.keys(altGroups);
+          for (var ai = 0; ai < afKeys.length; ai++) {
+            var af = afKeys[ai], vals = altGroups[af];
+            var aChunks = Math.ceil(vals.length / 50);
+            for (var aj = 0; aj < aChunks; aj++) {
+              var aChunk = vals.slice(aj * 50, (aj + 1) * 50);
+              setTip(S.tip, '有几个号第一遍没查到，换' + (af === 'BAG_NO' ? '箱号' : '航空主单号') + '再试 第 ' + (aj + 1) + ' / ' + aChunks + ' 批');
+              var got2 = [], tot2 = 1, p3 = 0;
+              while (got2.length < tot2 && p3 < 40) {
+                var j2;
+                try { j2 = await postForm(BAG7, params(af, aChunk.join(','), p3, s, e)); } catch (e2) { break; }
+                tot2 = j2.total || 0;
+                (j2.data || []).forEach(function (r) { got2.push(r); });
+                p3++;
+                if (!(j2.data || []).length) break;
+              }
+              got2.forEach(function (r) {
+                var k = r.BAG_NO || '';
+                if (k && !seen[k]) { seen[k] = 1; out.push(r); }
+              });
+              aChunk.forEach(function (v) {
+                var ok = got2.some(function (r) {
+                  var fv = af === 'BAG_NO' ? (r.BAG_NO || '') : (r.AVIATION_NO || '');
+                  return String(fv).toUpperCase() === v.toUpperCase();
+                });
+                if (ok) hitVal[v] = 1;
+              });
+            }
+          }
+        }
+        var missList = list.filter(function (v) { return !hitVal[v]; });
+        if (missList.length) zero.push('没查到 ' + missList.length + ' 个（' + missList.slice(0, 5).join('、') + (missList.length > 5 ? '…' : '') + '）');
+
+        airState.rows = out;
+        var bags = out.map(function (r) { return r.BAG_NO; }).filter(Boolean);
+        airState.codes = {}; airState.byBag = {}; airState.custLoaded = false;
+        if (bags.length) {
+          var cust = await loadCustomers(bags);
+          airState.codes = cust.codes; airState.byBag = cust.byBag;
+          airState.custLoaded = Object.keys(cust.codes).length > 0;
+        }
+        render();
+        var unb = out.filter(function (r) { return Number(r.BL_RECHECK_AVIATION) !== 1; }).length;
+        var tickets = 0;
+        Object.keys(airState.codes).forEach(function (k) { tickets += airState.codes[k].n; });
+        setTip(S.tip, '完成：' + out.length + ' 箱 / ' + tickets + ' 票 / ' + Object.keys(airState.codes).length + ' 个客户；已绑定 ' + (out.length - unb) + '，待绑定 ' + unb
+          + (zero.length ? '；这些没查到：' + zero.join('；') : '')
+          + (!out.length ? '。检查一下号有没有粘错，或换个「按」选项再试' : ''));
+      } catch (err) {
+        setTip(S.tip, '查询失败：' + (err && err.message ? err.message : err), true);
+      } finally {
+        airState.loading = false; btnRun.disabled = false;
+      }
+    }
+
+    function exportDet() {
+      if (!airState.rows.length) { setTip(S.tip, '先查询', true); return; }
+      var o = [COLS.map(function (c) { return c[0]; })];
+      airState.rows.forEach(function (r) { o.push(COLS.map(function (c) { return val(r, c[1]); })); });
+      csv(o, '航空主单箱明细_' + stamp() + '.csv');
+      setTip(S.tip, '已导出箱明细：' + airState.rows.length + ' 箱');
+    }
+
+    function exportCust() {
+      if (!airState.custLoaded) { setTip(S.tip, '还没有客户统计，先查询', true); return; }
+      var o = [['客户代码统计', selMode.value === 'auto' ? '（按粘贴的号）' : ''], ['客户代码', '票数', '涉及箱数', '重量(kg)', '箱号分布']];
+      var total = 0;
+      Object.keys(airState.codes).forEach(function (k) { total += airState.codes[k].n; });
+      Object.keys(airState.codes).sort(function (a, b) { return airState.codes[b].n - airState.codes[a].n; }).forEach(function (k) {
+        var d = airState.codes[k];
+        var bagsTxt = Object.keys(d.bags).map(function (b) { return b + '×' + d.bags[b]; }).join(' ');
+        o.push([k, d.n, Object.keys(d.bags).length, r2(d.kg), bagsTxt]);
+      });
+      o.push(['合计', total, '', '', ''], []);
+      o.push(['箱号 × 客户代码'], ['箱号', '客户代码', '票数', '箱内票数合计', '重量(kg)']);
+      Object.keys(airState.byBag).sort().forEach(function (b) {
+        var d = airState.byBag[b];
+        Object.keys(d.customers).sort(function (x, y) { return d.customers[y] - d.customers[x]; }).forEach(function (c) {
+          o.push([b, c, d.customers[c], d.count, r2(d.kg)]);
+        });
+      });
+      csv(o, '航空主单客户统计_' + stamp() + '.csv');
+      setTip(S.tip, '已导出客户统计：' + Object.keys(airState.codes).length + ' 个客户');
+    }
+
+    function exportUn() {
+      var un = airState.rows.filter(function (r) { return Number(r.BL_RECHECK_AVIATION) !== 1; });
+      if (!un.length) { setTip(S.tip, '没有待绑定的箱子', true); return; }
+      var o = [['箱号', '仓库', '外箱要求', '箱子规格', '件数', '重量(kg)', '产品名称', '录入时间']];
+      un.forEach(function (r) { o.push([r.BAG_NO, r.REGISTER_SITE || '', r.TAPE_COLOR || '', r.BOX_SIZI || '', r.PIECE_NUMBER || '', r.WEIGHT || '', r.LINE_NAME || '', r.REGISTER_DATE || '']); });
+      csv(o, '待绑定箱号_' + stamp() + '.csv');
+      setTip(S.tip, '已导出待绑定箱号：' + un.length + ' 箱');
+    }
+
+    btnRun.addEventListener('click', run);
+    btnDet.addEventListener('click', exportDet);
+    btnCust.addEventListener('click', exportCust);
+    btnUn.addEventListener('click', exportUn);
+    ta.addEventListener('input', function () { cnt.textContent = '已输入 ' + parseList().length + ' 个（已去重）'; });
+    selBind.addEventListener('change', function () { if (airState.rows.length) run(); });
+
+    render();
+    buildCheck();
+    setTip(S.tip, '准备好了：粘航空主单号（如 LHR261230C001）→ 查询，箱号、外箱要求、客户代码一起出。');
+    return S.root;
+  }
+
+  var built = false;
+  function buildAll() {
+    if (built) return;
+    built = true;
+    document.body.appendChild(buildAir());
+  }
+
+  W.__LBAIR__ = { open: function () { buildAll(); var r = document.getElementById('lb-air-root'); if (r) r.style.display = 'flex'; } };
+  W.__WXAIRONLY__ = W.__LBAIR__;
+
+  buildAll();
+})();
+};
 /* 威狮工具箱 · 三合一菜单外壳（放在三个模块工厂之后执行） */
 (function () {
   var W = window;
@@ -5639,7 +7032,9 @@ window.__WX_M_PROB = function(){
   var MODS = [
     { key: 'report', label: '拦截件报表', icon: '📊', g: '__LBREPORT__', id: 'lb-report-root', f: '__WX_M_REPORT' },
     { key: 'order', label: '批量查订单', icon: '🔍', g: '__LBORDER__', id: 'lb-order-root', f: '__WX_M_ORDER' },
-    { key: 'prob', label: '问题件录入', icon: '📝', g: '__LBPROB__', id: 'lb-prob-root', f: '__WX_M_PROB' }
+    { key: 'prob', label: '问题件录入', icon: '📝', g: '__LBPROB__', id: 'lb-prob-root', f: '__WX_M_PROB' },
+    { key: 'copy', label: '批量复制订单', icon: '📋', g: '__LBCOPY__', id: 'lb-copy-root', f: '__WX_M_COPY' },
+    { key: 'air', label: '航空主单绑定', icon: '✈️', g: '__LBAIR__', id: 'lb-air-root', f: '__WX_M_AIR' }
   ];
 
   var rail = document.createElement('div');
