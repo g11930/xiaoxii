@@ -4131,6 +4131,22 @@ function Write-Json($ctx, [int]$code, $obj) {
   Write-Resp $ctx $code ([System.Text.Encoding]::UTF8.GetBytes($json)) 'application/json; charset=utf-8'
 }
 
+function ConvertTo-JsEscape([string]$s) {
+  # 等价于 JS 的 escape()：威狮登录页就是用 mini.Cookie.set("userInfo", JSON.stringify(result)) 写 cookie 的
+  $sb = New-Object System.Text.StringBuilder
+  foreach ($ch in $s.ToCharArray()) {
+    $c = [int]$ch
+    if (($c -ge 0x30 -and $c -le 0x39) -or ($c -ge 0x41 -and $c -le 0x5A) -or ($c -ge 0x61 -and $c -le 0x7A) -or $c -eq 0x40 -or $c -eq 0x2A -or $c -eq 0x5F -or $c -eq 0x2B -or $c -eq 0x2D -or $c -eq 0x2E -or $c -eq 0x2F) {
+      [void]$sb.Append($ch)
+    } elseif ($c -lt 256) {
+      [void]$sb.Append('%').Append($c.ToString('X2'))
+    } else {
+      [void]$sb.Append('%u').Append($c.ToString('X4'))
+    }
+  }
+  return $sb.ToString()
+}
+
 function Send-Wx([string]$method, [string]$pathQuery, [byte[]]$body, [string]$ctype, [bool]$xrw) {
   $req = [System.Net.Http.HttpRequestMessage]::new([System.Net.Http.HttpMethod]::new($method), ($WxBase + $pathQuery))
   if ($null -ne $body -and $body.Length -gt 0) {
@@ -4237,7 +4253,14 @@ while ($listener.IsListening) {
         $code = ''
         try { if ($j.result -and $j.result.loginEmpCode) { $code = [string]$j.result.loginEmpCode } } catch {}
         $state.loggedIn = $true; $state.name = $name; $state.code = $code
-        # 记住威狮写在 cookie 里的 userInfo（页面脚本 $Z.user.getUserInfo() 靠它，缺了编辑页会初始化报错）
+        # $Z.user.getUserInfo() 读的是登录页 JS 写的 userInfo cookie（值 = escape(JSON.stringify(result))），
+        # 这里照登录页的做法用返回的 result 自己拼一份；若响应头里本来带 Set-Cookie userInfo 则以它为准
+        try {
+          if ($j.result) {
+            $resJson = ($j.result | ConvertTo-Json -Compress -Depth 6)
+            $state.userInfo = ConvertTo-JsEscape $resJson
+          }
+        } catch {}
         foreach ($sc in @($r.SetCookies)) {
           if ($sc -match '^\s*userInfo=([^;]*)') { $state.userInfo = $Matches[1] }
         }
@@ -8381,7 +8404,7 @@ window.__WX_M_AIR = function(){
     var guard = '<script>(function(){var f=window.fetch;window.fetch=function(){try{return f.apply(this,arguments).then(function(r){if(r&&r.status===401){try{parent.postMessage({source:"wxtoolbox",type:"need-login"},"*");}catch(e){}}return r;});}catch(e){return Promise.reject(e);}};})();<\/script>';
     var uinfoSync = '';
     if (uinfoVal) {
-      uinfoSync = '<script>try{document.cookie="userInfo=' + String(uinfoVal).replace(/[^A-Za-z0-9%._~-]/g, '') + '; path=/";}catch(e){}<\/script>';
+      uinfoSync = '<script>try{document.cookie="userInfo=' + String(uinfoVal).replace(/[^A-Za-z0-9%._~\-@*+\/]/g, '') + '; path=/";}catch(e){}<\/script>';
     }
     var uinfo = '<script>(function(){var n=0;var iv=setInterval(function(){n++;if(document.cookie.indexOf("userInfo=")>=0||n>40){clearInterval(iv);return;}try{fetch("/__wx/status",{cache:"no-store"}).then(function(r){return r.json();}).then(function(st){if(st&&st.userInfo){document.cookie="userInfo="+st.userInfo+"; path=/";clearInterval(iv);}});}catch(e){}},1500);})();<\/script>';
     return '<!doctype html><html><head><meta charset="utf-8"><base href="' + PROXY + '/">' +
