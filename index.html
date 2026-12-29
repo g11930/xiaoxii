@@ -3624,7 +3624,7 @@ body {
             
             
             <div class="func-card" id="system-settings" draggable="true" data-index="18" style="background: rgba(255, 255, 255, 0.1);"><span class="func-emoji">⚙️</span><span>系统设置</span></div>
-            <div class="func-card" id="wxtoolbox" draggable="true" style="background: rgba(255, 255, 255, 0.1);"><span class="func-emoji">🧰</span><span>威狮工具箱</span></div>
+            <div class="func-card" id="wxtoolbox" draggable="true" style="background: rgba(255, 255, 255, 0.1);"><span class="func-emoji">🧰</span><span>雪糕工具箱</span></div>
             <div class="func-card" id="usage-guide" draggable="true" style="background: rgba(255, 255, 255, 0.1);"><span class="func-emoji">💡</span><span>使用引导</span></div>
             
             <div class="func-card add-card" id="add-new-card" style="background: rgba(255, 255, 255, 0.1);"><span class="func-emoji">➕</span><span>添加卡片</span></div>
@@ -3996,7 +3996,7 @@ body {
 </div>
 
 <style id="wxtoolbox-style">
-/* ===== 威狮工具箱（内置登录 + 面板） ===== */
+/* ===== 雪糕工具箱（内置登录 + 面板） ===== */
 #wxtoolbox-page { background: linear-gradient(180deg,#f6f8fc 0%, #eef2f9 100%); overflow: hidden; height: 100%; padding: 0; }
 #wxtoolbox-page #wxb-root { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 #wxtoolbox-page .wxb-bar { flex: none; display: flex; align-items: center; gap: 12px; padding: 11px 18px; background: rgba(255,255,255,.86); backdrop-filter: blur(14px); border-bottom: 1px solid rgba(15,23,42,.06); }
@@ -4298,7 +4298,7 @@ while ($listener.IsListening) {
       <div class="wxb-brand">
         <span class="wxb-logo">🧰</span>
         <div style="min-width:0">
-          <div class="wxb-title">威狮工具箱</div>
+          <div class="wxb-title">雪糕工具箱</div>
           <div class="wxb-sub" id="wxb-state-text">正在检测本地登录代理…</div>
         </div>
       </div>
@@ -4360,7 +4360,7 @@ while ($listener.IsListening) {
 
       <!-- ③ 工具箱面板 -->
       <div id="wxb-panel" class="wxb-view">
-        <iframe id="wxb-frame" title="威狮工具箱"></iframe>
+        <iframe id="wxb-frame" title="雪糕工具箱"></iframe>
       </div>
     </div>
   </div>
@@ -8117,7 +8117,7 @@ window.__WX_M_AIR = function(){
   buildAll();
 })();
 };
-/* 威狮工具箱 · 三合一菜单外壳（放在三个模块工厂之后执行） */
+/* 雪糕工具箱 · 三合一菜单外壳（放在三个模块工厂之后执行） */
 (function () {
   var W = window;
   if (W.__WXTOOL__) { try { W.__WXTOOL__.open(); } catch (e) {} return; }
@@ -8143,7 +8143,7 @@ window.__WX_M_AIR = function(){
   ].join(';');
 
   var title = document.createElement('div');
-  title.textContent = '威狮工具箱';
+  title.textContent = '雪糕工具箱';
   title.style.cssText = 'color:#fff;font-weight:700;font-size:13px;padding:2px 4px 8px;border-bottom:1px solid #1e293b;margin-bottom:4px';
   rail.appendChild(title);
 
@@ -8220,7 +8220,7 @@ window.__WX_M_AIR = function(){
 })();
 </script>
 <script>
-/* 威狮工具箱 · 内置登录 + 面板（走本机 127.0.0.1:16222 本地代理） */
+/* 雪糕工具箱 · 内置登录 + 面板（走本机 127.0.0.1:16222 本地代理） */
 (function () {
   var PROXY = 'http://127.0.0.1:16222';
   var page = document.getElementById('wxtoolbox-page');
@@ -10049,15 +10049,15 @@ openPage(name, url) {
       const id = 'wxtoolbox';
       const existingTab = this.tabs.find(t => t.id === id);
       if (existingTab) { this.switchTab(id); return; }
-      const newTab = { id, name: '威狮工具箱', url: null };
+      const newTab = { id, name: '雪糕工具箱', url: null };
       this.tabs.push(newTab);
       this.activeId = id;
       this.saveTabs();
       this.renderTabs();
       this.switchTab(id);
     } catch (error) {
-      console.error('打开威狮工具箱失败:', error);
-      alert('打开威狮工具箱失败，请重试');
+      console.error('打开雪糕工具箱失败:', error);
+      alert('打开雪糕工具箱失败，请重试');
     }
   },
   switchTab(id) {
@@ -11388,7 +11388,7 @@ App.initHomePage = function() {
     'text-order-count': { name: '文字版单量', url: 'https://www.kdocs.cn/l/cd801DIXtOZx', target: 'iframe' },
     'small-package-night': { name: '小包数据汇总夜', url: 'https://doc.weixin.qq.com/sheet/e3_ARQAwwb0AB0CNMU08XMcER66ABtO7?scode=AGMAxAeNAHYRv3U4Z8ATMAqQaKAPU&tab=000001', target: 'blank' },
     'system-settings': { name: '系统设置', url: 'modal:system-settings', target: 'iframe' },
-    'wxtoolbox': { name: '威狮工具箱', url: 'wxtoolbox', target: 'iframe' }
+    'wxtoolbox': { name: '雪糕工具箱', url: 'wxtoolbox', target: 'iframe' }
   };
   // __BUTTON_LINKS_END__
   // 暴露给恢复/同步脚本使用（同名卡片链接被修改后需要在刷新时重新套用）
@@ -13471,7 +13471,7 @@ function openMonthForCat(cat, m) {
       // 「使用引导」固定排在 ＋ 号前面，不抢第一格
       const guideCard = document.getElementById('usage-guide');
       if (guideCard && addCardBtn) funcGrid.insertBefore(guideCard, addCardBtn);
-      // 「威狮工具箱」排在「使用引导」前面
+      // 「雪糕工具箱」排在「使用引导」前面
       const wxCard = document.getElementById('wxtoolbox');
       if (wxCard) {
         if (guideCard) funcGrid.insertBefore(wxCard, guideCard);
