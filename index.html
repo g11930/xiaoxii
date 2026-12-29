@@ -4253,6 +4253,20 @@ while ($listener.IsListening) {
       continue
     }
 
+    # ---- 工具箱页面：控制台把面板 HTML POST 过来，由代理同源提供（这样面板里再嵌系统页才同源） ----
+    if ($path -eq '/__wx/page' -and $method -eq 'POST') {
+      $pageBytes = Get-ReqBytes $ctx
+      $state.toolboxHtml = [System.Text.Encoding]::UTF8.GetString($pageBytes)
+      Write-Json $ctx 200 @{ ok = $true; len = $state.toolboxHtml.Length }
+      continue
+    }
+
+    if ($path -eq '/__wx/toolbox') {
+      $h = [string]$state.toolboxHtml
+      if (-not $h) { $h = '<!doctype html><html><head><meta charset="utf-8"></head><body style="font:14px Microsoft YaHei;padding:24px;color:#b45309">工具箱页面还没准备好，请回小东控制台重新点开。</body></html>' }
+      Write-Resp $ctx 200 ([System.Text.Encoding]::UTF8.GetBytes($h)) 'text/html; charset=utf-8'
+      continue
+    }
     # ---- 其余所有请求原样转发到威狮系统 ----
     $reqBody = Get-ReqBytes $ctx
     $ct = [string]$ctx.Request.ContentType
@@ -4275,6 +4289,7 @@ while ($listener.IsListening) {
     try { Write-Json $ctx 502 @{ success = $false; message = ('本地代理转发失败：' + $_.Exception.Message) } } catch {}
   }
 }
+
 </script>
 
 <div id="wxtoolbox-page" class="page" style="display:none; overflow:hidden; height:100%; background:#f4f6fb;">
@@ -4317,7 +4332,7 @@ while ($listener.IsListening) {
         <div class="wxb-auth-card">
           <div class="wxb-auth-ico">🔐</div>
           <div class="wxb-h1">登录威狮系统</div>
-          <p class="wxb-p">登录后直接在本页用 拦截件报表 / 批量查订单 / 问题件录入 / 批量复制订单 / 航空主单绑定，不用再开威狮页面、也不用点书签。</p>
+          <p class="wxb-p">登录后直接在本页用 拦截件报表 / 批量查订单 / 问题件录入 / 逐单修改订单 / 批量复制订单 / 换号打印 / 航空主单绑定，不用再开威狮页面、也不用点书签。</p>
           <div class="wxb-field">
             <label>账号</label>
             <input id="wxb-u" type="text" autocomplete="username" placeholder="威狮系统用户名" spellcheck="false">
@@ -5676,7 +5691,7 @@ window.__WX_M_COPY = function(){
       '#lb-copy-root .s{padding:7px 13px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:13px}',
       '#lb-copy-root .s:disabled,#lb-copy-root .p:disabled{opacity:.45;cursor:not-allowed}',
       '#lb-copy-root .gridwrap{border:1px solid #dbe3ee;border-radius:9px;overflow:auto;max-height:52vh;background:#fff}',
-      '#lb-copy-root table.g{width:100%;min-width:1080px;border-collapse:collapse;font-size:12.5px;table-layout:fixed}',
+      '#lb-copy-root table.g{width:100%;min-width:1150px;border-collapse:collapse;font-size:12.5px;table-layout:fixed}',
       '#lb-copy-root table.g th{position:sticky;top:0;z-index:2;background:#f1f5f9;color:#334155;font-weight:600;text-align:left;padding:7px 8px;border:1px solid #e2e8f0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '#lb-copy-root table.g td{border:1px solid #eef2f7;padding:0;height:30px}',
       '#lb-copy-root table.g input{width:100%;height:30px;border:0;padding:0 8px;font:12.5px/1.6 Consolas,"Microsoft YaHei",monospace;box-sizing:border-box;background:transparent;color:#0f172a}',
@@ -5713,12 +5728,12 @@ window.__WX_M_COPY = function(){
   var COLS = [
     { key: 'idx', label: '#', w: '42px' },
     { key: 'status', label: '状态', w: '76px' },
-    { key: 'tr', label: '转单号', w: '15%' },
-    { key: 'newtr', label: '新转单号', w: '15%' },
-    { key: 'cus', label: '客户订单号', w: '14%' },
-    { key: 'newcus', label: '新客户订单号', w: '14%' },
-    { key: 'wb', label: '运单号', w: '13%' },
-    { key: 'newwb', label: '新运单号', w: '13%' },
+    { key: 'tr', label: '转单号', w: '12%' },
+    { key: 'newtr', label: '新转单号', w: '12%' },
+    { key: 'cus', label: '客户订单号', w: '11%' },
+    { key: 'newcus', label: '新客户订单号', w: '11%' },
+    { key: 'wb', label: '运单号', w: '11%' },
+    { key: 'newwb', label: '新运单号', w: '11%' },
     { key: 'res', label: '结果', w: 'auto' },
     { key: 'del', label: '', w: '32px' }
   ];
@@ -5964,7 +5979,6 @@ window.__WX_M_COPY = function(){
     box.appendChild(hd);
 
     var bd = el('div', 'bd');
-    bd.appendChild(el('div', 'note', '把客户订单号粘到「客户订单号」那一列（一列就行，也可以整块连表头一起粘），新客户订单号自动补成「单号-1」；同一个单号粘几次就依次 -1、-2、-3。新单号可以自己改，状态 / 转单号 / 新转单号 / 运单号 / 新运单号 跑的时候自动带出来。'));
 
     var pbox = el('div', 'pbox');
     var pta = el('textarea', 'pta');
@@ -6003,10 +6017,12 @@ window.__WX_M_COPY = function(){
     bd.appendChild(rTools);
 
     var rRun = el('div', 'row');
+    var bQuery = el('button', 's', '查询');
+    bQuery.title = '按「客户订单号」去系统里查，把状态 / 旧转单号 / 运单号带出来（不改数据）';
     var bRun = el('button', 'p', '开始批量复制');
     var bStop = el('button', 's', '停止'); bStop.disabled = true;
     var bExp = el('button', 's', '导出结果');
-    rRun.appendChild(bRun); rRun.appendChild(bStop); rRun.appendChild(bExp);
+    rRun.appendChild(bQuery); rRun.appendChild(bRun); rRun.appendChild(bStop); rRun.appendChild(bExp);
     bd.appendChild(rRun);
 
     var stLine = el('div', 'st', '待开始');
@@ -6067,6 +6083,37 @@ window.__WX_M_COPY = function(){
     bClear.addEventListener('click', function () { tbody.innerHTML = ''; addRow('', ''); st.rows = []; setSt('已清空'); bExp.disabled = true; });
     bRegen.addEventListener('click', function () { regen(true); });
 
+    bQuery.addEventListener('click', async function () {
+      if (st.busy) { setSt('正在跑，等这条结束再查'); return; }
+      var items = gridRows().filter(function (tr) { return tr.__c.cus.value.trim(); });
+      if (!items.length) { setSt('表格里先粘客户订单号'); return; }
+      st.busy = true; bRun.disabled = true; bQuery.disabled = true; bStop.disabled = true; bExp.disabled = true;
+      var okN = 0, badN = 0;
+      for (var i = 0; i < items.length; i++) {
+        var c = items[i].__c, id = c.cus.value.trim();
+        items[i].scrollIntoView({ block: 'nearest' });
+        setSt('查询 ' + (i + 1) + ' / ' + items.length + '：' + id);
+        c.res.textContent = '查询中…'; c.res.className = 'txt res run';
+        try {
+          var row = await getRow(id);
+          if (!row) throw new Error('系统里查不到');
+          c.status.textContent = row.ORDER_STATUS_NAME || String(row.ORDER_STATUS == null ? '' : row.ORDER_STATUS);
+          c.tr.textContent = row.TRANSFER_ORDER_ID || '';
+          c.wb.textContent = row.ORG_ORDER_ID || '—';
+          c.res.textContent = '已查到'; c.res.title = ''; c.res.className = 'txt res ok';
+          okN++;
+        } catch (e) {
+          c.status.textContent = ''; c.tr.textContent = ''; c.wb.textContent = '';
+          c.res.textContent = '查不到：' + (e && e.message ? e.message : e);
+          c.res.title = c.res.textContent; c.res.className = 'txt res bad';
+          badN++;
+        }
+        await sleep(120);
+      }
+      setSt('查询结束：查到 ' + okN + ' 条，查不到 ' + badN + ' 条');
+      st.busy = false; bRun.disabled = false; bQuery.disabled = false; bStop.disabled = true; bExp.disabled = !st.rows.length;
+    });
+
     bRun.addEventListener('click', async function () {
       if (st.busy) return;
       var items = [];
@@ -6086,7 +6133,7 @@ window.__WX_M_COPY = function(){
       if (!go) return;
 
       st.busy = true; st.stop = false; st.rows = [];
-      bRun.disabled = true; bStop.disabled = false; bExp.disabled = true;
+      bRun.disabled = true; bStop.disabled = false; bExp.disabled = true; bQuery.disabled = true;
       var okN = 0, badN = 0;
       for (var i = 0; i < items.length; i++) {
         if (st.stop) { setSt('已停止：成功 ' + okN + ' 条，失败 ' + badN + ' 条'); break; }
@@ -6117,7 +6164,7 @@ window.__WX_M_COPY = function(){
           var msg = e && e.message ? e.message : String(e);
           c.newtr.textContent = '—'; c.newtr.className = 'txt newtr';
           c.res.textContent = '失败：' + msg; c.res.title = c.res.textContent; c.res.className = 'txt res bad';
-          badN++; st.rows.push({ status: '', tr: '', newtr: '', src: it.src, dst: it.dst, wb: '', newwb: '', res: '失败：' + msg });
+          badN++; st.rows.push({ status: c.status.textContent, tr: '', newtr: '', src: it.src, dst: it.dst, wb: '', newwb: '', res: '失败：' + msg });
         }
         await sleep(300);
       }
@@ -6151,6 +6198,1052 @@ window.__WX_M_COPY = function(){
   }
 
   window.__LBCOPY__ = { open: open };
+  open();
+})();
+};
+window.__WX_M_EDIT = function(){
+(function () {
+  'use strict';
+  if (window.__LBEDIT__ && document.getElementById('lb-edit-root')) { window.__LBEDIT__.open(); return; }
+
+  var EDIT_URL = '/widget/home?authenticationKey=4de8455aa19ddac51289e09a0c4c1e1d&pageId=sgvzcdPaMLztigqiZMggTgtUrRhffRLSgWhYxn';
+  var EDITABLE = ['0', '1', '10'];
+  var st = { list: [], i: -1, fe: null, loaded: false, ready: false, busy: false, saved: 0, act: '' };
+  var ui = {};
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function css() {
+    if (document.getElementById('lb-edit-css')) return;
+    var s = document.createElement('style');
+    s.id = 'lb-edit-css';
+    s.textContent = [
+      '#lb-edit-root{position:fixed;inset:0;background:rgba(15,23,42,.32);z-index:2147483001;display:flex;align-items:center;justify-content:center}',
+      '#lb-edit-root .box{width:100%;height:100%;background:#fff;border-radius:0;display:flex;flex-direction:column;overflow:hidden;font:13px/1.6 "Microsoft YaHei",Arial,sans-serif;color:#0f172a}',
+      '#lb-edit-root .hd{display:flex;align-items:center;gap:9px;padding:8px 14px;border-bottom:1px solid #e5e7eb;flex:0 0 auto}',
+      '#lb-edit-root .hd b{font-size:14px}',
+      '#lb-edit-root .hd .n{font-size:12px;color:#64748b}',
+      '#lb-edit-root .hd .sp{margin-left:auto}',
+      '#lb-edit-root .x{border:0;background:#f1f5f9;border-radius:7px;width:26px;height:26px;cursor:pointer;font-size:14px;line-height:1}',
+      '#lb-edit-root .bar{display:flex;gap:7px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid #f1f5f9;flex:0 0 auto;background:#fbfdff}',
+      '#lb-edit-root textarea{flex:1 1 260px;height:34px;border:1px solid #cbd5e1;border-radius:7px;padding:4px 8px;font:12px/1.5 Consolas,"Microsoft YaHei",monospace;box-sizing:border-box;resize:vertical}',
+      '#lb-edit-root .p{padding:5px 12px;border-radius:7px;border:1px solid #0f172a;background:#0f172a;color:#fff;cursor:pointer;font-size:12.5px}',
+      '#lb-edit-root .s{padding:5px 11px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;cursor:pointer;font-size:12.5px}',
+      '#lb-edit-root .g{padding:5px 12px;border-radius:7px;border:1px solid #15803d;background:#15803d;color:#fff;cursor:pointer;font-size:12.5px}',
+      '#lb-edit-root button:disabled{opacity:.45;cursor:not-allowed}',
+      '#lb-edit-root .wrap{flex:1 1 auto;min-height:0;position:relative;background:#f8fafc;display:flex}',
+      '#lb-edit-root .main{flex:1 1 auto;min-width:0;position:relative;background:#fff;overflow:hidden}',
+      '#lb-edit-root iframe{width:100%;height:100%;border:0;display:block;background:#fff}',
+      '#lb-edit-root .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:13px}',
+      '#lb-edit-root .foot{flex:0 0 auto;border-top:1px solid #e5e7eb;background:#fcfdff;display:flex;flex-direction:column;max-height:30vh}',
+      '#lb-edit-root .foot.off .fb{display:none}',
+      '#lb-edit-root .foot .sh{display:flex;align-items:center;gap:8px;padding:5px 12px;border-bottom:1px solid #eef2f7;font-size:12.5px;font-weight:600;color:#334155;flex:0 0 auto}',
+      '#lb-edit-root .foot .bd{font-size:11px;font-weight:400;padding:1px 7px;border-radius:999px;background:#f1f5f9;color:#475569}',
+      '#lb-edit-root .foot .bd.bad{background:#fee2e2;color:#b91c1c}',
+      '#lb-edit-root .foot .bd.ok{background:#dcfce7;color:#15803d}',
+      '#lb-edit-root .foot .fb{display:flex;gap:16px;padding:6px 12px 8px;overflow:auto;min-height:0;font-size:12px;line-height:1.5;color:#334155}',
+      '#lb-edit-root .foot .c1{flex:0 0 300px;min-width:0}',
+      '#lb-edit-root .foot .c2{flex:1 1 auto;min-width:0}',
+      '#lb-edit-root .foot .rw{display:flex;gap:6px;padding:1px 0}',
+      '#lb-edit-root .foot .kk{flex:0 0 84px;color:#64748b;font-size:11.5px}',
+      '#lb-edit-root .foot .vv{flex:1 1 auto;min-width:0;word-break:break-all}',
+      '#lb-edit-root .foot .k{color:#64748b;font-size:11.5px;margin-top:4px}',
+      '#lb-edit-root .foot .err{color:#b91c1c;font-weight:600}',
+      '#lb-edit-root .foot .pre{font:11px/1.5 Consolas,monospace;background:#fff;border:1px solid #e2e8f0;border-radius:6px;padding:5px 7px;margin-top:2px;max-height:16vh;overflow:auto;white-space:pre-wrap;word-break:break-all;color:#334155}',
+      '#lb-edit-root .foot .cp{margin-top:4px;border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:1px 8px;font-size:11.5px;cursor:pointer;color:#334155}',
+      '#lb-edit-root .tip{padding:6px 14px;border-top:1px solid #f1f5f9;font-size:12px;color:#475569;flex:0 0 auto;min-height:26px}',
+      '#lb-edit-root .lst{max-height:20vh;overflow:auto;border-top:1px solid #f1f5f9;flex:0 0 auto;display:none}',
+      '#lb-edit-root .lst.on{display:block}',
+      '#lb-edit-root table{width:100%;border-collapse:collapse;font-size:12px}',
+      '#lb-edit-root th{position:sticky;top:0;background:#f1f5f9;color:#475569;font-weight:600;text-align:left;padding:4px 8px;border-bottom:1px solid #e2e8f0;white-space:nowrap}',
+      '#lb-edit-root td{padding:3px 8px;border-bottom:1px solid #f1f5f9;white-space:nowrap}',
+      '#lb-edit-root tr.cur td{background:#eff6ff}',
+      '#lb-edit-root tbody tr{cursor:pointer}',
+      '#lb-edit-root td.ok{color:#15803d}#lb-edit-root td.bad{color:#b91c1c}#lb-edit-root td.wip{color:#1d4ed8}'
+    ].join('\n');
+    document.head.appendChild(s);
+  }
+
+  /* 按某个字段精确查一页源单；带超时，避免参数不被认时全表扫卡住 */
+  function qPage(field, val) {
+    var body = new URLSearchParams();
+    body.set(field, val);
+    body.set('pageIndex', '0');
+    body.set('pageSize', '10');
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 15000) : null;
+    return fetch('/dataQuery/findPageByCallId?id=FIND_TAB_ORDER_INFO', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      body: body.toString(),
+      credentials: 'same-origin',
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (r) {
+      if (timer) clearTimeout(timer);
+      if (!r.ok) throw new Error('查询源单失败 HTTP ' + r.status);
+      return r.json();
+    }).then(function (j) { return (j && j.data) || []; }, function (e) {
+      if (timer) clearTimeout(timer);
+      throw e;
+    });
+  }
+
+  /* 客户订单号查不到就用转单号查一次（粘贴的可能是转单号） */
+  async function getRow(id) {
+    var rows = await qPage('ORDER_ID1', id);
+    if (rows.length) return { row: rows[0], by: 'ORDER_ID1' };
+    rows = await qPage('TRANSFER_ORDER_ID1', id);
+    if (rows.length) return { row: rows[0], by: 'TRANSFER_ORDER_ID1' };
+    return null;
+  }
+
+  /* 运单号为什么获取失败：系统那张「查看订单异常信息」用的就是 FIND_TAB_WS_ORDER_LOG */
+  function qLog(oid) {
+    var body = new URLSearchParams();
+    body.set('ORDER_ID', oid);
+    body.set('pageIndex', '0');
+    body.set('pageSize', '20');
+    var ctl = window.AbortController ? new AbortController() : null;
+    var timer = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 15000) : null;
+    return fetch('/dataQuery/findPageByCallId?id=FIND_TAB_WS_ORDER_LOG', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      body: body.toString(),
+      credentials: 'same-origin',
+      signal: ctl ? ctl.signal : undefined
+    }).then(function (r) {
+      if (timer) clearTimeout(timer);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function (j) {
+      var rows = (j && j.data) || [];
+      if (!rows.length) return null;
+      return rows.slice().sort(function (a, b) {
+        return String(b.CREATE_DATE || '').localeCompare(String(a.CREATE_DATE || ''));
+      })[0];
+    }, function (e) { if (timer) clearTimeout(timer); throw e; });
+  }
+
+  function sideMsg(msg, bad) {
+    if (!ui.sideBody) return;
+    ui.sideBody.innerHTML = '';
+    if (ui.sideBadge) { ui.sideBadge.className = 'bd' + (bad ? ' bad' : ''); ui.sideBadge.textContent = bad ? '异常' : '—'; }
+    ui.sideBody.appendChild(el('div', 'k', msg));
+  }
+
+  function kv(k, v, cls) {
+    var r = el('div', 'rw');
+    r.appendChild(el('span', 'kk', k));
+    r.appendChild(el('span', 'vv' + (cls ? ' ' + cls : ''), v));
+    return r;
+  }
+
+  function syncFootBtn() {
+    if (ui.footBtn) ui.footBtn.textContent = ui.side && ui.side.classList.contains('off') ? '展开' : '收起';
+  }
+
+  async function loadSide(row) {
+    if (!ui.sideBody) return;
+    if (!row) { sideMsg('这单没有取到源单数据'); return; }
+    ui.sideBody.innerHTML = '';
+    if (ui.sideBadge) { ui.sideBadge.className = 'bd'; ui.sideBadge.textContent = '查询中'; }
+    var log = null;
+    try { log = await qLog(row.ORDER_ID); } catch (e) { log = null; }
+
+    var wb = row.ORG_ORDER_ID == null ? '' : String(row.ORG_ORDER_ID).trim();
+    var failed = !wb || /失败|错误|异常/.test(wb);
+    ui.sideBody.innerHTML = '';
+    if (ui.sideBadge) {
+      ui.sideBadge.className = 'bd' + (failed || log ? ' bad' : ' ok');
+      ui.sideBadge.textContent = (failed ? '获取失败' : (log ? '有异常记录' : '正常'));
+    }
+
+    var c1 = el('div', 'c1');
+    c1.appendChild(kv('运单号', wb || '（空）', failed ? 'err' : ''));
+    c1.appendChild(kv('转单号', row.TRANSFER_ORDER_ID || '—'));
+    c1.appendChild(kv('客户订单号', row.ORDER_ID || '—'));
+    c1.appendChild(kv('状态', (row.ORDER_STATUS_NAME || '') + (row.ORDER_STATUS != null ? '（' + row.ORDER_STATUS + '）' : '')));
+    c1.appendChild(kv('异常时间', log ? (log.CREATE_DATE || '—') : '—'));
+    ui.sideBody.appendChild(c1);
+
+    var c2 = el('div', 'c2');
+    c2.appendChild(el('div', 'k', '错误信息'));
+    c2.appendChild(el('div', 'vv' + (log ? ' err' : ''), log ? (log.ERROR_INFO || '（系统没写错误信息）') : '系统里没有这单的异常记录。'));
+    if (log) {
+      c2.appendChild(el('div', 'k', '请求报文'));
+      c2.appendChild(el('div', 'pre', log.REQUEST_PARAM || '（没有请求报文）'));
+      var cp = el('button', 'cp', '复制报文');
+      cp.addEventListener('click', function () {
+        var txt = log.REQUEST_PARAM || '';
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(function () { cp.textContent = '已复制'; }, function () { cp.textContent = '复制失败'; });
+            return;
+          }
+        } catch (e) {}
+        var ta = document.createElement('textarea');
+        ta.value = txt; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); cp.textContent = '已复制'; } catch (e) { cp.textContent = '复制失败'; }
+        document.body.removeChild(ta);
+      });
+      c2.appendChild(cp);
+    }
+    ui.sideBody.appendChild(c2);
+  }
+
+  function refreshList() {
+    try {
+      [].slice.call(document.querySelectorAll('iframe')).forEach(function (f) {
+        try {
+          if ((f.contentDocument.title || '').indexOf('订单管理') > -1 && f.contentWindow.queryReloadList) f.contentWindow.queryReloadList();
+        } catch (e) {}
+      });
+    } catch (e) {}
+  }
+
+  function setTip(t) { if (ui.tip) ui.tip.textContent = t; }
+
+  /* 勾了自动就在 delay 后跳下一单（已保存、查不到、跳过都用它，免得一批几十单单点） */
+  function autoNext(delay) {
+    if (!(ui.auto && ui.auto.checked)) return;
+    if (st.i + 1 >= st.list.length) return;
+    setTimeout(function () { go(st.i + 1); }, delay || 400);
+  }
+
+  function render() {
+    if (ui.cnt) ui.cnt.textContent = (st.i >= 0 ? st.i + 1 : 0) + ' / ' + st.list.length + ' · 已保存 ' + st.saved;
+    if (ui.lstBtn) ui.lstBtn.textContent = '单号（' + st.list.length + '）';
+    if (!ui.tbody) return;
+    ui.tbody.innerHTML = '';
+    st.list.forEach(function (it, i) {
+      var tr = el('tr');
+      if (i === st.i) tr.className = 'cur';
+      tr.appendChild(el('td', '', String(i + 1)));
+      tr.appendChild(el('td', '', it.id));
+      tr.appendChild(el('td', '', it.st || '—'));
+      tr.appendChild(el('td', it.state === '已保存' ? 'ok' : (it.state === '失败' || it.state === '查不到' ? 'bad' : (it.state === '已打开' ? 'wip' : '')), it.state || '待'));
+      tr.addEventListener('click', function () { go(i); });
+      ui.tbody.appendChild(tr);
+    });
+  }
+
+  /* 打开/重建编辑页 iframe */
+  function ensureFrame() {
+    if (st.fe && st.fe.isConnected) return Promise.resolve(st.fe);
+    if (ui.ph) ui.ph.style.display = '';
+    st.ready = false;
+    var fr = document.createElement('iframe');
+    fr.id = 'lb-edit-frame';
+    fr.src = EDIT_URL + '&_t=' + Date.now();
+    (ui.main || ui.wrap).appendChild(fr);
+    st.fe = fr;
+    return new Promise(function (resolve, reject) {
+      var t0 = Date.now();
+      (function wait() {
+        var E = null, ok = false;
+        try { E = fr.contentWindow; ok = !!(E && E.$Z && E.$Z.page && E.mini && fr.contentDocument.getElementById('saveBtn')); } catch (e) {}
+        if (ok) {
+          try { E.$Z.page.setPageType('_UPT'); } catch (e) {}
+          st.ready = true;
+          if (ui.ph) ui.ph.style.display = 'none';
+          return resolve(fr);
+        }
+        if (Date.now() - t0 > 45000) return reject(new Error('修改页加载超时（看下系统是不是掉登录了），点「重载页面」重试'));
+        setTimeout(wait, 300);
+      })();
+    });
+  }
+
+  function applyRow(it) {
+    var E = st.fe.contentWindow;
+    st.act = '';
+    E.$Z.page.close = function (a) { st.act = String(a == null ? '' : a); onClosed(it); };
+    E.$Z.page.setPageType('_UPT');
+    E.$Z.page.setFormData('saveForm', JSON.parse(JSON.stringify(it.row)));
+    if (typeof E.setProductData === 'function') E.setProductData(it.row);
+    if (typeof E.setGUID === 'function') E.setGUID(it.row);
+    if (E.$Z.page.setOldData) E.$Z.page.setOldData(it.row);
+    it.state = '已打开'; it.note = '';
+    render();
+  }
+
+  function onClosed(it) {
+    if (/^ok/i.test(st.act)) {
+      it.state = '已保存'; st.saved++;
+      render();
+      setTip('已保存：' + it.id + '（本批已保存 ' + st.saved + ' 单）');
+      refreshList();
+      autoNext(400);
+    } else {
+      it.state = '未保存'; it.note = '保存页返回：' + (st.act || '取消');
+      render();
+      setTip(it.id + ' 没保存（' + (st.act || '点了取消') + '）。改完再点「保存」，或点「下一条」换单。');
+    }
+  }
+
+  async function go(idx) {
+    if (st.busy) return;
+    if (!st.list.length) { setTip('先粘单号（客户订单号 / 转单号），再点「开始」'); return; }
+    if (idx < 0) { setTip('已经是第一单了'); return; }
+    if (idx >= st.list.length) { setTip('全部走完了：共 ' + st.list.length + ' 单，已保存 ' + st.saved + ' 单。'); return; }
+    var prev = st.i >= 0 ? st.list[st.i] : null;
+    if (prev && prev.state === '已打开') { prev.state = '未保存'; prev.note = '换单时没保存'; }
+    st.busy = true;
+    st.i = idx;
+    var it = st.list[idx];
+    render();
+    setTip('第 ' + (idx + 1) + ' / ' + st.list.length + ' 单 · ' + it.id + '：正在准备修改页…');
+    try {
+      await ensureFrame();
+      var hit = null;
+      if (!it.row) hit = await getRow(it.id);
+      else hit = { row: it.row, by: it.by || 'ORDER_ID1' };
+      var row = hit ? hit.row : null;
+      if (!row) {
+        it.state = '查不到'; it.note = '客户订单号、转单号都没查到这一单';
+        render(); setTip('查不到 ' + it.id + '（客户订单号和转单号都试过了），已跳过。');
+        sideMsg('这一单在系统里查不到，所以没有运单号异常信息。');
+        autoNext(300);
+        return;
+      }
+      it.row = row;
+      it.by = hit.by;
+      it.matched = hit.by === 'TRANSFER_ORDER_ID1' ? (row.TRANSFER_ORDER_ID || it.id) : '';
+      it.st = row.ORDER_STATUS_NAME || String(row.ORDER_STATUS == null ? '' : row.ORDER_STATUS);
+      if (EDITABLE.indexOf(String(row.ORDER_STATUS)) < 0) {
+        it.state = '跳过'; it.note = '状态「' + it.st + '」，系统只放行 0/1/10';
+        render(); setTip(it.id + ' 状态是「' + it.st + '」，系统不让改（只放行 0/1/10），已跳过。');
+        try { await loadSide(row); } catch (e) {}
+        autoNext(300);
+        return;
+      }
+      try { await loadSide(row); } catch (e) {}
+      applyRow(it);
+      setTip('第 ' + (idx + 1) + ' / ' + st.list.length + ' 单 · ' + it.id + '（' + it.st + '）：改完点「保存」；保存成功会记下来' + (ui.auto && ui.auto.checked ? '并自动跳下一单' : '') + '。');
+    } catch (e) {
+      it.state = '失败'; it.note = (e && e.message ? e.message : String(e));
+      render(); setTip('出错：' + it.note);
+    } finally {
+      st.busy = false;
+    }
+  }
+
+  async function start() {
+    var ids = String(ui.pta.value || '').split(/[\s,，;；、]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (!ids.length) { setTip('先把单号粘到上面那个框（客户订单号 / 转单号，一行一个）'); return; }
+    st.list = ids.map(function (id) { return { id: id, row: null, st: '', state: '', note: '' }; });
+    st.i = -1; st.saved = 0;
+    if (ui.lst) ui.lst.classList.remove('on');
+    render();
+    await go(0);
+  }
+
+  function clickSave() {
+    try {
+      var E = st.fe && st.fe.contentWindow;
+      if (!E) { setTip('修改页还没加载好'); return; }
+      var b = st.fe.contentDocument.getElementById('saveBtn');
+      if (!b) { setTip('没找到保存按钮'); return; }
+      st.act = '';
+      setTip('正在保存…（等页面提示）');
+      b.click();
+    } catch (e) { setTip('点保存出错：' + (e && e.message ? e.message : e)); }
+  }
+
+  function open() {
+    css();
+    var root = document.getElementById('lb-edit-root');
+    if (root) { root.style.display = ''; return; }
+    root = el('div'); root.id = 'lb-edit-root';
+    var box = el('div', 'box');
+
+    var hd = el('div', 'hd');
+    hd.appendChild(el('b', '', '逐单修改订单'));
+    var cnt = el('span', 'n', '0 / 0');
+    hd.appendChild(cnt);
+    var lstBtn = el('button', 's', '单号（0）');
+    hd.appendChild(el('span', 'sp'));
+    hd.appendChild(lstBtn);
+    var bx = el('button', 'x', '×'); bx.title = '关掉面板';
+    hd.appendChild(bx);
+    box.appendChild(hd);
+
+    var bar = el('div', 'bar');
+    var pta = el('textarea');
+    pta.placeholder = '粘一串单号（客户订单号或转单号都认，一行一个，逗号/空格也行），点「开始」';
+    bar.appendChild(pta);
+    var bStart = el('button', 'p', '开始 / 重新开始');
+    bar.appendChild(bStart);
+    box.appendChild(bar);
+
+    var bar2 = el('div', 'bar');
+    var bPrev = el('button', 's', '上一条');
+    var bNext = el('button', 's', '下一条');
+    var bCurs = el('button', 's', '重开当前');
+    var bSave = el('button', 'g', '保存');
+    bSave.title = '等于点修改页里自己的「保存」';
+    var bReload = el('button', 's', '重载页面');
+    var bSide = el('button', 's', '异常信息');
+    bSide.title = '收起 / 展开右边那个运单号异常小框';
+    var bEnd = el('button', 's', '结束');
+    bar2.appendChild(bPrev); bar2.appendChild(bNext); bar2.appendChild(bCurs);
+    bar2.appendChild(bSave); bar2.appendChild(bReload); bar2.appendChild(bSide); bar2.appendChild(bEnd);
+    var auto = el('input'); auto.type = 'checkbox'; auto.checked = true;
+    var lab = el('label'); lab.appendChild(auto); lab.appendChild(document.createTextNode(' 保存后自动下一单'));
+    bar2.appendChild(lab);
+    box.appendChild(bar2);
+
+    var wrap = el('div', 'wrap');
+    var main = el('div', 'main');
+    var ph = el('div', 'ph', '粘单号 → 点「开始」→ 修改页会嵌在这里');
+    main.appendChild(ph);
+    wrap.appendChild(main);
+    box.appendChild(wrap);
+
+    var foot = el('div', 'foot');
+    var fh = el('div', 'sh');
+    fh.appendChild(el('b', '', '运单号异常'));
+    var badge = el('span', 'bd', '—');
+    fh.appendChild(badge);
+    var fbtn = el('button', 's', '收起');
+    fbtn.style.cssText = 'margin-left:auto;padding:1px 8px;font-size:11.5px';
+    fh.appendChild(fbtn);
+    foot.appendChild(fh);
+    var fbody = el('div', 'fb');
+    fbody.appendChild(el('div', 'k', '选一单后，这里显示它的运单号和「获取失败」的原因、请求报文'));
+    foot.appendChild(fbody);
+    box.appendChild(foot);
+
+    var tip = el('div', 'tip', '① 粘单号 ② 开始 ③ 改完点「保存」 ④ 自动/手动跳下一单');
+    box.appendChild(tip);
+
+    var lst = el('div', 'lst');
+    var g = el('table');
+    var thead = el('thead');
+    var htr = el('tr');
+    ['#', '单号', '源单状态', '结果'].forEach(function (h) { htr.appendChild(el('th', '', h)); });
+    thead.appendChild(htr); g.appendChild(thead);
+    var tbody = el('tbody'); g.appendChild(tbody);
+    lst.appendChild(g);
+    box.appendChild(lst);
+
+    root.appendChild(box);
+    document.body.appendChild(root);
+
+    ui.pta = pta; ui.wrap = wrap; ui.main = main; ui.ph = ph; ui.tip = tip; ui.cnt = cnt; ui.tbody = tbody; ui.lst = lst; ui.lstBtn = lstBtn; ui.auto = auto;
+    ui.side = foot; ui.sideBadge = badge; ui.sideBody = fbody; ui.footBtn = fbtn;
+
+    bx.addEventListener('click', function () { root.style.display = 'none'; });
+    root.addEventListener('click', function (e) { if (e.target === root) root.style.display = 'none'; });
+    lstBtn.addEventListener('click', function () { lst.classList.toggle('on'); });
+    bStart.addEventListener('click', start);
+    bPrev.addEventListener('click', function () { go(st.i - 1); });
+    bNext.addEventListener('click', function () { go(st.i + 1); });
+    bCurs.addEventListener('click', function () { go(st.i); });
+    bSave.addEventListener('click', clickSave);
+    bSide.addEventListener('click', function () { foot.classList.toggle('off'); syncFootBtn(); });
+    fbtn.addEventListener('click', function () { foot.classList.toggle('off'); syncFootBtn(); });
+    bReload.addEventListener('click', function () {
+      if (st.fe && st.fe.parentNode) { try { st.fe.parentNode.removeChild(st.fe); } catch (e) {} }
+      st.fe = null; st.ready = false;
+      ensureFrame().then(function () { setTip('页面已重载，现在点「重开当前」把这一单填回去。'); })
+        .catch(function (e) { setTip('重载失败：' + (e && e.message ? e.message : e)); });
+    });
+    bEnd.addEventListener('click', function () { setTip('已结束。要再来一批就重新粘单号点「开始」。'); });
+  }
+
+  window.__LBEDIT__ = { open: open };
+  open();
+})();
+};
+window.__WX_M_SWAP = function(){
+(function () {
+  'use strict';
+  if (window.__LBSWAP__ && document.getElementById('lb-swap-root')) { window.__LBSWAP__.open(); return; }
+
+  var LS = 'lb_swap_map_v2';
+  var st = {
+    items: [], byOld: {}, byNew: {}, rows: [], last: null, busy: false,
+    labelType: 'ORG_ORDER_ID', autoPrint: true, pending: null, q: ''
+  };
+  var ui = {};
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function norm(v) {
+    return String(v == null ? '' : v).replace(/[\s\u00a0]/g, '').replace(/^=?"?|"$/g, '').toUpperCase();
+  }
+  function rkey(v) {
+    return String(v == null ? '' : v).replace(/[^\w\u4e00-\u9fa5]/g, '').toUpperCase();
+  }
+
+  /* ---------- 表：粘贴解析（状态/转单号/客户订单号/运单号/新运单号/收件人/新运单号的收件人） ---------- */
+  function cells(line, sep) {
+    return line.split(sep).map(function (x) { return String(x).trim().replace(/^"|"$/g, ''); });
+  }
+
+  function parsePasted(text) {
+    var lines = String(text || '').replace(/\r/g, '').split('\n').filter(function (l) { return l.trim() !== ''; });
+    if (!lines.length) return { items: [], note: '没有内容' };
+    var sep = lines[0].indexOf('\t') >= 0 ? '\t' : (lines[0].indexOf(',') >= 0 ? ',' : '\t');
+    var head = cells(lines[0], sep);
+    var idx = { status: -1, tr: -1, cust: -1, old: -1, new: -1, recv: -1, nrecv: -1 };
+    head.forEach(function (h, i) {
+      var n = String(h).replace(/\s/g, '');
+      if (idx.nrecv < 0 && /^(新运单号的收件人|新运单收件人|新单号收件人|新面单收件人)$/.test(n)) { idx.nrecv = i; return; }
+      if (idx.recv < 0 && /^(收件人|原收件人|旧运单号的收件人|旧收件人)$/.test(n)) { idx.recv = i; return; }
+      if (idx.new < 0 && /^(新运单号|新单号|新运单)$/.test(n)) { idx.new = i; return; }
+      if (idx.old < 0 && /^(旧运单号|旧单号|原运单号|运单号)$/.test(n)) { idx.old = i; return; }
+      if (idx.tr < 0 && /转单号/.test(n)) { idx.tr = i; return; }
+      if (idx.cust < 0 && /客户订单号/.test(n)) { idx.cust = i; return; }
+      if (idx.status < 0 && /^(状态|订单状态)$/.test(n)) { idx.status = i; return; }
+    });
+    var hasHead = idx.new >= 0 && idx.old >= 0;
+    var start = 0;
+    if (hasHead) start = 1;
+    else if (head.length >= 2) {
+      idx.old = 0; idx.new = 1;
+      idx.tr = head.length > 2 ? 2 : -1;
+      idx.cust = head.length > 3 ? 3 : -1;
+    }
+
+    var items = [], skip = 0;
+    for (var i = start; i < lines.length; i++) {
+      var c = cells(lines[i], sep);
+      var o = c[idx.old], n = c[idx.new];
+      if (!o || !n) { skip++; continue; }
+      if (/合计|总计/.test(o)) { skip++; continue; }
+      items.push({
+        old: norm(o), new: norm(n),
+        status: idx.status >= 0 ? String(c[idx.status] || '').trim() : '',
+        tr: idx.tr >= 0 ? String(c[idx.tr] || '').trim() : '',
+        cust: idx.cust >= 0 ? String(c[idx.cust] || '').trim() : '',
+        recv: idx.recv >= 0 ? String(c[idx.recv] || '').trim() : '',
+        nrecv: idx.nrecv >= 0 ? String(c[idx.nrecv] || '').trim() : ''
+      });
+    }
+    var got = [];
+    if (idx.status >= 0) got.push('状态');
+    if (idx.tr >= 0) got.push('转单号');
+    if (idx.cust >= 0) got.push('客户订单号');
+    if (idx.recv >= 0) got.push('收件人');
+    if (idx.nrecv >= 0) got.push('新收件人');
+    var note = (hasHead ? '按表头识别' : '没看到表头，按「第1列旧运单号、第2列新运单号」读')
+      + '：旧=' + (idx.old + 1) + '列，新=' + (idx.new + 1) + '列'
+      + (got.length ? '，另有 ' + got.join('、') : '')
+      + '；共 ' + items.length + ' 行' + (skip ? '（跳过 ' + skip + ' 行）' : '');
+    return { items: items, note: note, idx: idx };
+  }
+
+  function buildIndex() {
+    st.byOld = {}; st.byNew = {};
+    st.items.forEach(function (it) {
+      if (it.old) st.byOld[it.old] = it;
+      if (it.new) st.byNew[it.new] = it;
+    });
+  }
+
+  function lookup(num) {
+    var k = norm(num);
+    if (!k) return null;
+    if (st.byOld[k]) return { it: st.byOld[k], how: 'old' };
+    if (st.byNew[k]) return { it: st.byNew[k], how: 'new' };
+    var alts = [k.replace(/^0+/, ''), '0' + k, k.replace(/[^0-9A-Z]/g, '')];
+    for (var i = 0; i < alts.length; i++) {
+      var a = alts[i];
+      if (!a || a === k) continue;
+      if (st.byOld[a]) return { it: st.byOld[a], how: 'old' };
+      if (st.byNew[a]) return { it: st.byNew[a], how: 'new' };
+    }
+    return null;
+  }
+
+  /* 收件人核对：包裹(旧运单号)收件人 vs 新面单收件人 */
+  function checkRecv(it) {
+    var a = rkey(it.recv), b = rkey(it.nrecv);
+    if (!a || !b) return 'na';
+    if (a === b) return 'same';
+    var s = a.length <= b.length ? a : b, l = a.length <= b.length ? b : a;
+    if (s.length >= 3 && l.indexOf(s) === 0) return 'same';
+    if (Math.min(a.length, b.length) >= 3 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)) return 'same';
+    return 'diff';
+  }
+  var RECV_TXT = { same: '一致', diff: '不一致', na: '表里缺收件人' };
+
+  function save() {
+    try {
+      localStorage.setItem(LS, JSON.stringify({ items: st.items, labelType: st.labelType, autoPrint: st.autoPrint, at: Date.now() }));
+    } catch (e) {}
+  }
+  function load() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LS) || 'null');
+      if (o && o.items && o.items.length) { st.items = o.items; buildIndex(); }
+      if (o && o.labelType) st.labelType = o.labelType;
+      if (o && typeof o.autoPrint === 'boolean') st.autoPrint = o.autoPrint;
+    } catch (e) {}
+  }
+
+  /* ---------- 驱动系统「订单换号打印」页 ---------- */
+  function findFrame() {
+    var hit = null;
+    function scan(doc) {
+      if (hit || !doc) return;
+      var frs = [].slice.call(doc.querySelectorAll('iframe'));
+      for (var i = 0; i < frs.length && !hit; i++) {
+        var f = frs[i];
+        try {
+          var d = f.contentDocument;
+          if (!d) continue;
+          if (d.getElementById('pdf') && d.getElementById('SCAN_NUMBER$text')) { hit = f; return; }
+          scan(d);
+        } catch (e) {}
+      }
+    }
+    scan(document);
+    return hit;
+  }
+
+  function hookAlert(W) {
+    if (W.__lbSwapHooked) return;
+    try {
+      var oa = W.mini.alert;
+      W.__lbSwapOrigAlert = oa;
+      W.mini.alert = function (m) { W.__lbSwapMsg = String(m == null ? '' : m); return null; };
+      W.__lbSwapHooked = 1;
+    } catch (e) {}
+  }
+
+  function feedToSystem(num, type) {
+    var f = findFrame();
+    if (!f) return { ok: false, msg: '先在系统里打开「订单管理 → 订单换号打印」那个页，再扫' };
+    var W = f.contentWindow, D = f.contentDocument;
+    if (typeof W.mini === 'undefined') return { ok: false, msg: '换号打印页还没加载好，等一下或刷新那个页再扫' };
+    hookAlert(W);
+    try {
+      W.mini.get('LABEL_TYPE').setValue(type);
+      W.mini.get('SCAN_NUMBER').setValue(num);
+    } catch (e) { return { ok: false, msg: '没找到换号打印页的输入框' }; }
+    W.__lbSwapMsg = '';
+    try { D.getElementById('pdf').click(); } catch (e) { return { ok: false, msg: '点打印按钮出错：' + (e && e.message ? e.message : e) }; }
+    return { ok: true, W: W };
+  }
+
+  function waitResult(W) {
+    return new Promise(function (res) {
+      setTimeout(function () {
+        var m = '';
+        try { m = W.__lbSwapMsg || ''; } catch (e) {}
+        res(m);
+      }, 1700);
+    });
+  }
+
+  /* ---------- 记录 ---------- */
+  function addRow(r) {
+    st.rows.unshift(r);
+    if (st.rows.length > 60) st.rows.length = 60;
+    renderRows();
+  }
+
+  function renderRows() {
+    if (!ui.tbody) return;
+    ui.tbody.innerHTML = '';
+    if (!st.rows.length) {
+      var tr = el('tr');
+      var td = el('td', 'empty', '还没扫过');
+      td.colSpan = 5;
+      tr.appendChild(td); ui.tbody.appendChild(tr);
+      return;
+    }
+    st.rows.forEach(function (r) {
+      var tr = el('tr');
+      tr.appendChild(el('td', '', r.time));
+      tr.appendChild(el('td', '', r.scan));
+      tr.appendChild(el('td', '', r.newNo || '—'));
+      var ctk = el('td', r.recvState === 'diff' ? 'bad' : (r.recvState === 'same' ? 'ok' : ''), r.recvTxt || '—');
+      tr.appendChild(ctk);
+      tr.appendChild(el('td', r.ok ? 'ok' : 'bad', r.state));
+      ui.tbody.appendChild(tr);
+    });
+  }
+
+  function now() {
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  function setTip(t, bad) { if (ui.tip) { ui.tip.textContent = t; ui.tip.className = 'tip' + (bad ? ' bad' : ''); } }
+
+  /* ---------- 扫描核心 ---------- */
+  async function doScan(force) {
+    if (st.busy) return;
+    var raw = ui.scan ? ui.scan.value : '';
+    if (!String(raw).trim() && !st.pending) return;
+    st.busy = true;
+    if (ui.printBtn) ui.printBtn.disabled = true;
+    var hit = st.pending ? { it: st.pending, how: 'pending' } : lookup(raw);
+    if (!st.pending) st.pending = null;
+
+    if (!hit) {
+      showCard(null, raw);
+      setTip('「' + String(raw).trim() + '」不在表里：先把那张表粘进来，或者检查是不是扫错行。', true);
+      addRow({ time: now(), scan: String(raw).trim(), newNo: '', recvTxt: '—', recvState: 'na', ok: false, state: '不在表里' });
+      doneScan();
+      return;
+    }
+    var it = hit.it;
+    var recvState = checkRecv(it);
+    showCard(it, raw, recvState);
+
+    var feed = it.new;
+    if (st.labelType === 'TRANSFER_ORDER_ID') feed = it.tr || '';
+    if (!feed) {
+      setTip('这行没有转单号，打中性面单需要转单号：' + (it.cust || it.old), true);
+      addRow({ time: now(), scan: String(raw).trim(), newNo: it.new, recvTxt: RECV_TXT[recvState], recvState: recvState, ok: false, state: '没有转单号' });
+      doneScan();
+      return;
+    }
+    if (recvState === 'diff' && !force) {
+      st.pending = it;
+      setTip('收件人不一致，先别打：包裹上是「' + it.recv + '」，新面单是「' + it.nrecv + '」。确认不是错单再点卡片上的「仍要打印」。', true);
+      addRow({ time: now(), scan: String(raw).trim(), newNo: it.new, recvTxt: RECV_TXT[recvState], recvState: recvState, ok: false, state: '收件人不一致，未打印' });
+      doneScan();
+      return;
+    }
+    if (!st.autoPrint && !force) {
+      setTip('已找到新运单号 ' + it.new + '，收件人核对：' + RECV_TXT[recvState] + '。点「打印」就出这张面单。');
+      st.pending = it;
+      doneScan();
+      return;
+    }
+    st.pending = null;
+    var r = feedToSystem(feed, st.labelType);
+    if (!r.ok) {
+      setTip(r.msg, true);
+      addRow({ time: now(), scan: String(raw).trim(), newNo: it.new, recvTxt: RECV_TXT[recvState], recvState: recvState, ok: false, state: '未打开换号打印页' });
+      doneScan();
+      return;
+    }
+    setTip('已把新运单号 ' + it.new + ' 送进换号打印页，正在打…');
+    var msg = await waitResult(r.W);
+    if (msg) {
+      setTip('系统回了：' + msg + '（旧号 ' + it.old + ' → 新号 ' + it.new + '）', true);
+      addRow({ time: now(), scan: String(raw).trim(), newNo: it.new, recvTxt: RECV_TXT[recvState], recvState: recvState, ok: false, state: msg });
+    } else {
+      setTip('已打印：' + it.old + ' → ' + it.new + '（收件人' + RECV_TXT[recvState] + '）');
+      addRow({ time: now(), scan: String(raw).trim(), newNo: it.new, recvTxt: RECV_TXT[recvState], recvState: recvState, ok: true, state: '已打印' });
+    }
+    doneScan();
+  }
+
+  function doneScan() {
+    st.busy = false;
+    if (ui.printBtn) ui.printBtn.disabled = false;
+    if (ui.scan) { ui.scan.value = ''; ui.scan.focus(); }
+  }
+
+  function showCard(it, raw, recvState) {
+    if (!ui.card) return;
+    ui.card.innerHTML = '';
+    if (!it) {
+      ui.card.appendChild(el('div', 'big', '不在表里'));
+      ui.card.appendChild(el('div', 'kv', '扫描号：' + String(raw || '').trim()));
+      return;
+    }
+    var line = el('div', 'big');
+    line.appendChild(el('span', 'o', it.old));
+    line.appendChild(el('span', 'ar', '→'));
+    line.appendChild(el('span', 'n', it.new));
+    ui.card.appendChild(line);
+
+    var kv = [];
+    if (it.status) kv.push('状态 ' + it.status);
+    if (it.tr) kv.push('转单号 ' + it.tr);
+    if (it.cust) kv.push('客户订单号 ' + it.cust);
+    ui.card.appendChild(el('div', 'kv', kv.join('　｜　') || '—'));
+
+    var cmp = el('div', 'cmp ' + (recvState || 'na'));
+    cmp.appendChild(el('span', 'lab', '收件人'));
+    cmp.appendChild(el('span', 'v', it.recv || '（空）'));
+    cmp.appendChild(el('span', 'lab', '新面单'));
+    cmp.appendChild(el('span', 'v', it.nrecv || '（空）'));
+    var badge = el('span', 'badge', RECV_TXT[recvState || 'na']);
+    cmp.appendChild(badge);
+    ui.card.appendChild(cmp);
+
+    if (recvState === 'diff') {
+      var b = el('button', 'force', '收件人不一致 · 仍要打印');
+      b.addEventListener('click', function () { doScan(true); });
+      ui.card.appendChild(b);
+    }
+  }
+
+  /* ---------- 对照表 ---------- */
+  function renderTable() {
+    if (!ui.tb) return;
+    ui.tb.innerHTML = '';
+    var q = norm(st.q);
+    var rows = st.items.filter(function (it) {
+      if (!q) return true;
+      return [it.status, it.tr, it.cust, it.old, it.new, it.recv, it.nrecv].join(' ').toUpperCase().indexOf(q) >= 0;
+    });
+    var th = document.createElement('thead'), htr = document.createElement('tr');
+    ['状态', '转单号', '客户订单号', '运单号', '新运单号', '收件人', '新运单号的收件人'].forEach(function (h) {
+      htr.appendChild(el('th', '', h));
+    });
+    th.appendChild(htr);
+    var tb = document.createElement('tbody');
+    rows.slice(0, 400).forEach(function (it) {
+      var tr = document.createElement('tr');
+      var cs = checkRecv(it);
+      [it.status, it.tr, it.cust, it.old, it.new, it.recv, it.nrecv].forEach(function (v, i) {
+        var td = el('td', i === 6 ? (cs === 'diff' ? 'diff' : (cs === 'same' ? 'same' : '')) : '', v || '');
+        td.title = v || '';
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    ui.tb.appendChild(th); ui.tb.appendChild(tb);
+    if (ui.tbInfo) {
+      ui.tbInfo.textContent = st.items.length ? ('共 ' + st.items.length + ' 条' + (st.q ? '，筛出 ' + rows.length + ' 条' : '') + (rows.length > 400 ? '（只显示前 400 行）' : '')) : '表是空的';
+    }
+  }
+
+  function loadTable() {
+    var p = parsePasted(ui.paste ? ui.paste.value : '');
+    if (!p.items.length) {
+      setTip('没读到行：整块从 Excel 复制（带表头）粘进来，表头要有「运单号（或旧运单号）」和「新运单号」两列。', true);
+      return;
+    }
+    st.items = p.items;
+    buildIndex();
+    save();
+    renderCount();
+    renderTable();
+    setTip('已载入 ' + st.items.length + ' 条。' + p.note);
+    if (ui.paste) ui.paste.value = '';
+    if (ui.pasteBox) ui.pasteBox.classList.remove('on');
+  }
+
+  function renderCount() {
+    if (ui.cnt) ui.cnt.textContent = st.items.length ? ('表里 ' + st.items.length + ' 条') : '还没载入表';
+    if (ui.len) ui.len.textContent = String(st.items.length);
+  }
+
+  /* ---------- 面板 ---------- */
+  function css() {
+    if (document.getElementById('lb-swap-css')) return;
+    var s = document.createElement('style');
+    s.id = 'lb-swap-css';
+    s.textContent = [
+      '#lb-swap-root{position:fixed;right:16px;bottom:16px;width:640px;z-index:2147483002;background:#fff;border:1px solid #e2e8f0;border-radius:12px;box-shadow:0 12px 34px rgba(15,23,42,.22);font:13px/1.55 "Microsoft YaHei",Arial,sans-serif;color:#0f172a;display:flex;flex-direction:column;max-height:88vh;overflow:hidden}',
+      '#lb-swap-root .hd{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid #eef2f7;cursor:move;background:#fbfdff;flex:0 0 auto}',
+      '#lb-swap-root .hd b{font-size:13.5px}',
+      '#lb-swap-root .hd .cnt{font-size:11.5px;color:#64748b}',
+      '#lb-swap-root .hd .x{margin-left:auto;border:0;background:#f1f5f9;border-radius:7px;width:24px;height:24px;cursor:pointer;font-size:13px;line-height:1}',
+      '#lb-swap-root .bd{padding:10px 12px;overflow:auto}',
+      '#lb-swap-root .scanrow{display:flex;gap:7px}',
+      '#lb-swap-root input.scan{flex:1 1 auto;min-width:0;height:40px;border:2px solid #0f172a;border-radius:9px;padding:0 10px;font:15px/1 Consolas,"Microsoft YaHei",monospace;letter-spacing:.4px}',
+      '#lb-swap-root input.scan:focus{outline:none;box-shadow:0 0 0 3px rgba(15,23,42,.12)}',
+      '#lb-swap-root .pb{flex:0 0 auto;height:40px;padding:0 14px;border-radius:9px;border:1px solid #15803d;background:#15803d;color:#fff;font-size:13px;cursor:pointer}',
+      '#lb-swap-root button:disabled{opacity:.5;cursor:not-allowed}',
+      '#lb-swap-root .opts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:7px;font-size:12px;color:#475569}',
+      '#lb-swap-root .opts label{display:flex;gap:4px;align-items:center;cursor:pointer}',
+      '#lb-swap-root .s{padding:4px 9px;border-radius:7px;border:1px solid #cbd5e1;background:#fff;font-size:12px;cursor:pointer;color:#0f172a}',
+      '#lb-swap-root select{border:1px solid #cbd5e1;border-radius:6px;padding:1px 4px;font-size:12px}',
+      '#lb-swap-root .card{margin-top:9px;border:1px solid #e2e8f0;border-radius:9px;padding:8px 10px;background:#fcfdff}',
+      '#lb-swap-root .card .big{font:600 15px/1.4 Consolas,"Microsoft YaHei",monospace;word-break:break-all}',
+      '#lb-swap-root .card .big .o{color:#64748b}',
+      '#lb-swap-root .card .big .ar{color:#94a3b8;margin:0 6px}',
+      '#lb-swap-root .card .big .n{color:#15803d}',
+      '#lb-swap-root .card .kv{margin-top:3px;font-size:11.5px;color:#64748b;word-break:break-all}',
+      '#lb-swap-root .cmp{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;margin-top:7px;font-size:12px;align-items:center}',
+      '#lb-swap-root .cmp .lab{color:#94a3b8;font-size:11px}',
+      '#lb-swap-root .cmp .v{font-weight:600;word-break:break-all;color:#0f172a}',
+      '#lb-swap-root .cmp .badge{grid-column:2;font-size:11px;padding:1px 7px;border-radius:20px;justify-self:start;background:#f1f5f9;color:#475569}',
+      '#lb-swap-root .cmp.same .badge{background:#dcfce7;color:#15803d}',
+      '#lb-swap-root .cmp.diff .badge{background:#fee2e2;color:#b91c1c}',
+      '#lb-swap-root .cmp.diff .v{color:#b91c1c}',
+      '#lb-swap-root .cmp.na .badge{background:#fef3c7;color:#92400e}',
+      '#lb-swap-root .force{margin-top:7px;padding:4px 10px;border-radius:7px;border:1px solid #b91c1c;background:#fff;color:#b91c1c;font-size:12px;cursor:pointer}',
+      '#lb-swap-root .tip{margin-top:8px;font-size:12px;color:#475569;min-height:32px;word-break:break-all}',
+      '#lb-swap-root .tip.bad{color:#b91c1c}',
+      '#lb-swap-root table{width:100%;border-collapse:collapse;font-size:11.5px}',
+      '#lb-swap-root th{text-align:left;color:#64748b;font-weight:600;background:#f8fafc;padding:3px 5px;border-bottom:1px solid #eef2f7;white-space:nowrap}',
+      '#lb-swap-root td{padding:2px 5px;border-bottom:1px solid #f6f8fb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}',
+      '#lb-swap-root td.ok{color:#15803d}#lb-swap-root td.bad{color:#b91c1c}#lb-swap-root td.empty{color:#94a3b8}',
+      '#lb-swap-root td.diff{color:#b91c1c;font-weight:600}#lb-swap-root td.same{color:#15803d}',
+      '#lb-swap-root .recwrap{margin-top:8px;border-top:1px solid #f1f5f9;padding-top:6px}',
+      '#lb-swap-root .sec{display:flex;align-items:center;gap:8px;margin-top:10px;border-top:1px solid #eef2f7;padding-top:8px}',
+      '#lb-swap-root .sec b{font-size:12.5px}',
+      '#lb-swap-root .sec .info{font-size:11.5px;color:#64748b;margin-left:auto}',
+      '#lb-swap-root input.q{flex:1 1 auto;min-width:0;height:28px;border:1px solid #cbd5e1;border-radius:7px;padding:0 8px;font-size:12px}',
+      '#lb-swap-root .tbodywrap{max-height:300px;overflow:auto;border:1px solid #eef2f7;border-radius:8px;margin-top:6px;display:none}',
+      '#lb-swap-root .tbodywrap.on{display:block}',
+      '#lb-swap-root .tbodywrap table{font-size:11px}',
+      '#lb-swap-root .tbodywrap thead th{position:sticky;top:0;background:#f8fafc;z-index:1;border-bottom:1px solid #e2e8f0}',
+      '#lb-swap-root .pastebox{display:none;margin-top:9px}',
+      '#lb-swap-root .pastebox.on{display:block}',
+      '#lb-swap-root textarea{width:100%;height:120px;border:1px solid #cbd5e1;border-radius:8px;padding:6px 8px;font:11.5px/1.6 Consolas,monospace;box-sizing:border-box;resize:vertical}',
+      '#lb-swap-root .mini{font-size:11.5px;color:#64748b}'
+    ].join('\n');
+    document.head.appendChild(s);
+  }
+
+  function open() {
+    css();
+    var root = document.getElementById('lb-swap-root');
+    if (root) { root.style.display = 'flex'; if (ui.scan) ui.scan.focus(); return; }
+    root = el('div'); root.id = 'lb-swap-root';
+
+    var hd = el('div', 'hd');
+    hd.appendChild(el('b', '', '换号打印 · 扫旧打新'));
+    var cnt = el('span', 'cnt', '');
+    hd.appendChild(cnt);
+    var x = el('button', 'x', '×'); x.title = '收起面板';
+    hd.appendChild(x);
+    root.appendChild(hd);
+
+    var bd = el('div', 'bd');
+
+    var scanrow = el('div', 'scanrow');
+    var scan = el('input', 'scan');
+    scan.placeholder = '扫旧运单号 / 新运单号，回车';
+    scan.setAttribute('autocomplete', 'off');
+    var printBtn = el('button', 'pb', '打印');
+    printBtn.title = '解析后送去打印';
+    scanrow.appendChild(scan); scanrow.appendChild(printBtn);
+    bd.appendChild(scanrow);
+
+    var opts = el('div', 'opts');
+    var labAuto = el('label');
+    var chkAuto = el('input'); chkAuto.type = 'checkbox'; chkAuto.checked = st.autoPrint;
+    labAuto.appendChild(chkAuto); labAuto.appendChild(document.createTextNode(' 扫完自动打印'));
+    opts.appendChild(labAuto);
+
+    var selType = el('select');
+    [['ORG_ORDER_ID', '尾程面单'], ['TRANSFER_ORDER_ID', '中性面单']].forEach(function (o) {
+      var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; selType.appendChild(op);
+    });
+    selType.value = st.labelType;
+    opts.appendChild(selType);
+
+    var btnPaste = el('button', 's', '粘贴表');
+    var btnClear = el('button', 's', '清空表');
+    opts.appendChild(btnPaste); opts.appendChild(btnClear);
+    bd.appendChild(opts);
+
+    var card = el('div', 'card');
+    card.appendChild(el('div', 'kv', '扫一枪：旧号 → 新号，并把「收件人 / 新面单收件人」摆出来核对'));
+    bd.appendChild(card);
+
+    var tip = el('div', 'tip', '① 先「粘贴表」② 打开系统的「订单换号打印」页 ③ 扫旧运单号');
+    bd.appendChild(tip);
+
+    var pasteBox = el('div', 'pastebox');
+    var pta = document.createElement('textarea');
+    pta.placeholder = '从 Excel 整块复制粘贴（带表头）：状态 / 转单号 / 客户订单号 / 运单号 / 新运单号 / 收件人 / 新运单号的收件人';
+    var prow = el('div', 'opts');
+    var btnLoad = el('button', 'pb', '载入');
+    btnLoad.style.height = '28px';
+    var btnClose = el('button', 's', '收起');
+    prow.appendChild(btnLoad); prow.appendChild(btnClose);
+    pasteBox.appendChild(pta); pasteBox.appendChild(prow);
+    bd.appendChild(pasteBox);
+
+    /* 扫过的记录 */
+    var rec = el('div', 'recwrap');
+    var rtbl = document.createElement('table');
+    var rthead = document.createElement('thead'), rhtr = document.createElement('tr');
+    ['时间', '扫的号', '新运单号', '收件人核对', '结果'].forEach(function (h) { rhtr.appendChild(el('th', '', h)); });
+    rthead.appendChild(rhtr);
+    rtbl.appendChild(rthead);
+    var rtbody = document.createElement('tbody'); rtbl.appendChild(rtbody);
+    rec.appendChild(rtbl);
+    bd.appendChild(rec);
+
+    /* 对照表 */
+    var sec = el('div', 'sec');
+    var secB = el('b', '', '对照表');
+    var tbInfo = el('span', 'info', '');
+    var btnTable = el('button', 's', '展开');
+    sec.appendChild(secB); sec.appendChild(tbInfo); sec.appendChild(btnTable);
+    bd.appendChild(sec);
+
+    var tbodyWrap = el('div', 'tbodywrap');
+    var q = el('input', 'q');
+    q.placeholder = '筛：单号 / 客户订单号 / 收件人 都能搜';
+    var tb = document.createElement('table');
+    tbodyWrap.appendChild(q); tbodyWrap.appendChild(tb);
+    bd.appendChild(tbodyWrap);
+
+    root.appendChild(bd);
+    document.body.appendChild(root);
+
+    ui.scan = scan; ui.printBtn = printBtn; ui.card = card; ui.tip = tip; ui.cnt = cnt;
+    ui.paste = pta; ui.pasteBox = pasteBox; ui.tbody = rtbody; ui.tb = tb; ui.tbInfo = tbInfo;
+
+    x.addEventListener('click', function () { root.style.display = 'none'; });
+    btnPaste.addEventListener('click', function () { pasteBox.classList.toggle('on'); if (pasteBox.classList.contains('on')) pta.focus(); });
+    btnClose.addEventListener('click', function () { pasteBox.classList.remove('on'); });
+    btnLoad.addEventListener('click', loadTable);
+    btnClear.addEventListener('click', function () {
+      st.items = []; buildIndex(); save(); renderCount(); renderTable(); renderRows();
+      setTip('表清空了。再粘一张进来就行。');
+    });
+    btnTable.addEventListener('click', function () {
+      tbodyWrap.classList.toggle('on');
+      btnTable.textContent = tbodyWrap.classList.contains('on') ? '收起' : '展开';
+      renderTable();
+    });
+    q.addEventListener('input', function () { st.q = q.value; renderTable(); });
+    selType.addEventListener('change', function () { st.labelType = selType.value; save(); });
+    chkAuto.addEventListener('change', function () { st.autoPrint = chkAuto.checked; save(); });
+    scan.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); st.pending = null; doScan(); } });
+    printBtn.addEventListener('click', function () { doScan(); });
+
+    /* 拖动 */
+    (function () {
+      var dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+      hd.addEventListener('mousedown', function (e) {
+        if (e.target === x) return;
+        dragging = true;
+        var r = root.getBoundingClientRect();
+        sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top;
+        root.style.right = 'auto'; root.style.bottom = 'auto';
+        root.style.left = ox + 'px'; root.style.top = oy + 'px';
+        e.preventDefault();
+      });
+      window.addEventListener('mousemove', function (e) {
+        if (!dragging) return;
+        root.style.left = (ox + e.clientX - sx) + 'px';
+        root.style.top = (oy + e.clientY - sy) + 'px';
+      });
+      window.addEventListener('mouseup', function () { dragging = false; });
+    })();
+
+    load();
+    selType.value = st.labelType;
+    chkAuto.checked = st.autoPrint;
+    renderCount();
+    renderRows();
+    renderTable();
+    if (st.items.length) setTip('表里已有 ' + st.items.length + ' 条。点「对照表 · 展开」可以看全部行，打开「订单换号打印」页就能扫。');
+    scan.focus();
+  }
+
+  window.__LBSWAP__ = { open: open, parse: parsePasted, lookup: lookup, checkRecv: checkRecv };
   open();
 })();
 };
@@ -7033,7 +8126,9 @@ window.__WX_M_AIR = function(){
     { key: 'report', label: '拦截件报表', icon: '📊', g: '__LBREPORT__', id: 'lb-report-root', f: '__WX_M_REPORT' },
     { key: 'order', label: '批量查订单', icon: '🔍', g: '__LBORDER__', id: 'lb-order-root', f: '__WX_M_ORDER' },
     { key: 'prob', label: '问题件录入', icon: '📝', g: '__LBPROB__', id: 'lb-prob-root', f: '__WX_M_PROB' },
+    { key: 'edit', label: '逐单修改订单', icon: '✏️', g: '__LBEDIT__', id: 'lb-edit-root', f: '__WX_M_EDIT' },
     { key: 'copy', label: '批量复制订单', icon: '📋', g: '__LBCOPY__', id: 'lb-copy-root', f: '__WX_M_COPY' },
+    { key: 'swap', label: '换号打印', icon: '🔁', g: '__LBSWAP__', id: 'lb-swap-root', f: '__WX_M_SWAP', float: true },
     { key: 'air', label: '航空主单绑定', icon: '✈️', g: '__LBAIR__', id: 'lb-air-root', f: '__WX_M_AIR' }
   ];
 
@@ -7083,6 +8178,7 @@ window.__WX_M_AIR = function(){
     }
     var root = document.getElementById(m.id);
     if (!root) return null;
+    if (m.float) return root;
     root.style.left = '152px';
     root.style.top = '14px';
     root.style.right = '14px';
@@ -7162,7 +8258,7 @@ window.__WX_M_AIR = function(){
   function resetPanel() {
     frame.dataset.user = '';
     frame.dataset.built = '';
-    frame.srcdoc = '';
+    try { frame.src = 'about:blank'; } catch (e) {}
   }
   function showAuth(msg) {
     var entering = (lastMode !== 'auth');
@@ -7200,7 +8296,24 @@ window.__WX_M_AIR = function(){
     if (frame.dataset.built === '1' && frame.dataset.user === nm) return;
     frame.dataset.user = nm;
     frame.dataset.built = '1';
-    frame.srcdoc = buildDoc(nm);
+    fetch(PROXY + '/__wx/page', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: buildDoc(nm),
+      signal: AbortSignal.timeout(15000)
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function () {
+      if (frame.dataset.built !== '1' || frame.dataset.user !== nm) return;
+      frame.src = PROXY + '/__wx/toolbox?u=' + encodeURIComponent(nm) + '&t=' + Date.now();
+    }).catch(function (e) {
+      if (frame.dataset.built !== '1' || frame.dataset.user !== nm) return;
+      frame.dataset.built = '';
+      setState('本地登录代理未启动', '#dc2626');
+      show('offline');
+      $('wxb-offline-detail').textContent = '连接 ' + PROXY + ' 失败：' + ((e && e.message) || e);
+    });
   }
 
   function ping() {
