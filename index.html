@@ -4096,7 +4096,7 @@ try { $handler.AutomaticDecompression = [System.Net.DecompressionMethods]::All }
 $client = [System.Net.Http.HttpClient]::new($handler)
 $client.Timeout = [TimeSpan]::FromSeconds(180)
 
-$state = @{ loggedIn = $false; name = ''; code = '' }
+$state = @{ loggedIn = $false; name = ''; code = ''; userInfo = '' }
 
 function Get-ReqBytes([System.Net.HttpListenerContext]$ctx) {
   $ms = [System.IO.MemoryStream]::new()
@@ -4145,9 +4145,11 @@ function Send-Wx([string]$method, [string]$pathQuery, [byte[]]$body, [string]$ct
   $ct = ''
   if ($resp.Content.Headers.ContentType) { $ct = $resp.Content.Headers.ContentType.ToString() }
   $st = [int]$resp.StatusCode
+  $setcs = @()
+  try { $setcs = @($resp.Headers.GetValues('Set-Cookie')) } catch {}
   $resp.Dispose()
   $req.Dispose()
-  return @{ Status = $st; Bytes = $bytes; ContentType = $ct }
+  return @{ Status = $st; Bytes = $bytes; ContentType = $ct; SetCookies = $setcs }
 }
 
 Write-Host ""
@@ -4175,13 +4177,13 @@ while ($listener.IsListening) {
     }
 
     if ($path -eq '/__wx/status') {
-      Write-Json $ctx 200 @{ ok = $true; loggedIn = [bool]$state.loggedIn; name = [string]$state.name; code = [string]$state.code }
+      Write-Json $ctx 200 @{ ok = $true; loggedIn = [bool]$state.loggedIn; name = [string]$state.name; code = [string]$state.code; userInfo = [string]$state.userInfo }
       continue
     }
 
     if ($path -eq '/__wx/logout') {
       try { $handler.CookieContainer = [System.Net.CookieContainer]::new() } catch {}
-      $state.loggedIn = $false; $state.name = ''; $state.code = ''
+      $state.loggedIn = $false; $state.name = ''; $state.code = ''; $state.userInfo = ''
       Write-Json $ctx 200 @{ ok = $true }
       continue
     }
@@ -4235,8 +4237,12 @@ while ($listener.IsListening) {
         $code = ''
         try { if ($j.result -and $j.result.loginEmpCode) { $code = [string]$j.result.loginEmpCode } } catch {}
         $state.loggedIn = $true; $state.name = $name; $state.code = $code
+        # 记住威狮写在 cookie 里的 userInfo（页面脚本 $Z.user.getUserInfo() 靠它，缺了编辑页会初始化报错）
+        foreach ($sc in @($r.SetCookies)) {
+          if ($sc -match '^\s*userInfo=([^;]*)') { $state.userInfo = $Matches[1] }
+        }
         Write-Host ("  [{0}] 登录成功：{1}" -f (Get-Date -Format 'HH:mm:ss'), $name) -ForegroundColor Green
-        Write-Json $ctx 200 @{ ok = $true; success = $true; name = $name; code = $code; needCaptcha = $false }
+        Write-Json $ctx 200 @{ ok = $true; success = $true; name = $name; code = $code; needCaptcha = $false; userInfo = [string]$state.userInfo }
       } else {
         $msg = '登录失败，请检查账号密码'
         if ($j -and $j.message) { $msg = ([string]$j.message).Trim() }
@@ -4273,6 +4279,11 @@ while ($listener.IsListening) {
     $xrw = ($ctx.Request.Headers['X-Requested-With'] -eq 'XMLHttpRequest')
     $r = Send-Wx $method $raw $reqBody $ct $xrw
 
+    # 顺手记下威狮下发的 userInfo cookie（任意响应里带了就更新）
+    foreach ($sc in @($r.SetCookies)) {
+      if ($sc -match '^\s*userInfo=([^;]*)') { $state.userInfo = $Matches[1] }
+    }
+
     # 未登录时：GET 会 302 跳登录页；POST 数据接口则返回 200 + 空包（威狮就是这么设计的）
     $isApi = $raw.StartsWith('/dataQuery') -or $raw.StartsWith('/dataOperation')
     $unauth = ($r.Status -in 301, 302, 303, 307, 308) -or ($isApi -and $r.Status -eq 200 -and $r.Bytes.Length -eq 0)
@@ -4289,7 +4300,6 @@ while ($listener.IsListening) {
     try { Write-Json $ctx 502 @{ success = $false; message = ('本地代理转发失败：' + $_.Exception.Message) } } catch {}
   }
 }
-
 </script>
 
 <div id="wxtoolbox-page" class="page" style="display:none; overflow:hidden; height:100%; background:#f4f6fb;">
@@ -8360,7 +8370,7 @@ window.__WX_M_AIR = function(){
     }
   }
 
-  function buildDoc(name) {
+  function buildDoc(name, uinfoVal) {
     var code = (document.getElementById('wx-app-code').textContent || '').trim();
     var safe = String(name || '').replace(/[<>&"]/g, function (c) {
       return ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c];
@@ -8369,12 +8379,17 @@ window.__WX_M_AIR = function(){
       ? '<div id="wx-who" style="position:fixed;left:150px;top:0;height:1px;overflow:hidden;opacity:0;pointer-events:none;font-size:12px">登录用户：' + safe + '</div>'
       : '';
     var guard = '<script>(function(){var f=window.fetch;window.fetch=function(){try{return f.apply(this,arguments).then(function(r){if(r&&r.status===401){try{parent.postMessage({source:"wxtoolbox",type:"need-login"},"*");}catch(e){}}return r;});}catch(e){return Promise.reject(e);}};})();<\/script>';
+    var uinfoSync = '';
+    if (uinfoVal) {
+      uinfoSync = '<script>try{document.cookie="userInfo=' + String(uinfoVal).replace(/[^A-Za-z0-9%._~-]/g, '') + '; path=/";}catch(e){}<\/script>';
+    }
+    var uinfo = '<script>(function(){var n=0;var iv=setInterval(function(){n++;if(document.cookie.indexOf("userInfo=")>=0||n>40){clearInterval(iv);return;}try{fetch("/__wx/status",{cache:"no-store"}).then(function(r){return r.json();}).then(function(st){if(st&&st.userInfo){document.cookie="userInfo="+st.userInfo+"; path=/";clearInterval(iv);}});}catch(e){}},1500);})();<\/script>';
     return '<!doctype html><html><head><meta charset="utf-8"><base href="' + PROXY + '/">' +
       '<style>html,body{margin:0;height:100%;overflow:hidden;background:#f4f6fb;font:13px/1.5 "Microsoft YaHei",Arial,sans-serif}</style>' +
-      '</head><body>' + badge + guard + '<script>' + code + '<\/script></body></html>';
+      '</head><body>' + badge + guard + uinfoSync + uinfo + '<script>' + code + '<\/script></body></html>';
   }
 
-  function openPanel(name) {
+  function openPanel(name, uinfoVal) {
     var nm = name || '';
     setState('已连接威狮系统' + (nm ? ' · 登录用户：' + nm : ''), '#16a34a');
     show('panel');
@@ -8384,7 +8399,7 @@ window.__WX_M_AIR = function(){
     fetch(PROXY + '/__wx/page', {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: buildDoc(nm),
+      body: buildDoc(nm, uinfoVal),
       signal: AbortSignal.timeout(15000)
     }).then(function (r) {
       if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -8413,7 +8428,7 @@ window.__WX_M_AIR = function(){
         .then(function (r) { return r.json(); });
     }).then(function (st) {
       if (st && st.loggedIn) {
-        openPanel(st.name || '');
+        openPanel(st.name || '', st.userInfo || '');
       } else if (lastMode !== 'auth') {
         showAuth();
       }
@@ -8448,7 +8463,7 @@ window.__WX_M_AIR = function(){
         capInput.value = '';
         try { localStorage.setItem('wx_login_user', u); } catch (e) {}
         resetPanel();
-        openPanel(d.name || u);
+        openPanel(d.name || u, d.userInfo || '');
       } else {
         errEl.textContent = (d && d.message) ? d.message : '登录失败，请检查账号密码';
         if (d && d.needCaptcha) showCaptcha();
