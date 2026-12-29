@@ -5755,12 +5755,62 @@ window.__WX_M_COPY = function(){
     return rows[0] || null;
   }
 
-  function openAddPage() {
+  function hasSetGUID(w) {
+    try {
+      return typeof w.setGUID === 'function' ||
+        (w.$Z && typeof w.$Z.setGUID === 'function') ||
+        (w.$Z && w.$Z.page && typeof w.$Z.page.setGUID === 'function');
+    } catch (e) { return false; }
+  }
+
+  function hasSetFormData(w) {
+    try {
+      return !!(w.$Z && w.$Z.page && typeof w.$Z.page.setFormData === 'function') || typeof w.setFormData === 'function';
+    } catch (e) { return false; }
+  }
+
+  /* 编辑页准备好了没有：光有 ORDER_ID / saveBtn 不算（那两个是静态 DOM，脚本还没跑完），
+     必须 setGUID / setFormData 都已经挂上去，否则一调就 "setGUID is not a function" */
+  function apiReady(w) {
+    try {
+      return !!(w && w.mini && w.mini.get && w.mini.get('ORDER_ID') &&
+        w.document.getElementById('saveBtn') &&
+        hasSetGUID(w) && hasSetFormData(w));
+    } catch (e) { return false; }
+  }
+
+  async function ensureApi(w, ms) {
+    var t0 = Date.now();
+    while (Date.now() - t0 < (ms || 20000)) {
+      if (apiReady(w)) return true;
+      await sleep(150);
+    }
+    return apiReady(w);
+  }
+
+  function callSetGUID(w, obj) {
+    if (typeof w.setGUID === 'function') return w.setGUID(obj);
+    if (w.$Z && typeof w.$Z.setGUID === 'function') return w.$Z.setGUID(obj);
+    if (w.$Z && w.$Z.page && typeof w.$Z.page.setGUID === 'function') return w.$Z.page.setGUID(obj);
+    throw new Error('复制页没加载完（setGUID 没就绪）');
+  }
+
+  function callSetFormData(w, name, obj) {
+    if (w.$Z && w.$Z.page && typeof w.$Z.page.setFormData === 'function') return w.$Z.page.setFormData(name, obj);
+    if (typeof w.setFormData === 'function') return w.setFormData(name, obj);
+    throw new Error('复制页没加载完（setFormData 没就绪）');
+  }
+
+  function callSetPageType(w, t) {
+    if (w.$Z && w.$Z.page && typeof w.$Z.page.setPageType === 'function') return w.$Z.page.setPageType(t);
+    if (typeof w.setPageType === 'function') return w.setPageType(t);
+  }
+
+  function openFrame(base, limitMs) {
     return new Promise(function (resolve, reject) {
       var fr = document.createElement('iframe');
       fr.id = 'lb-copy-frame';
       fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:1400px;height:860px;border:0;background:#fff;';
-      var base = addUrl();
       fr.src = base + (base.indexOf('?') > -1 ? '&' : '?') + '_t=' + Date.now();
       var done = false;
       fr.onload = function () {
@@ -5769,13 +5819,13 @@ window.__WX_M_COPY = function(){
           var w;
           try { w = fr.contentWindow; } catch (e) {}
           try {
-            if (w && w.$Z && w.$Z.page && w.mini && w.mini.get && w.mini.get('ORDER_ID') && w.document.getElementById('saveBtn')) {
-              if (done) return; done = true; return resolve({ fr: fr, win: w });
+            if (apiReady(w)) {
+              if (done) return; done = true; return resolve({ fr: fr, win: w, url: base });
             }
           } catch (e) {}
-          if (Date.now() - t0 > 30000) {
+          if (Date.now() - t0 > (limitMs || 30000)) {
             if (done) return; done = true; try { fr.remove(); } catch (e) {}
-            return reject(new Error('编辑页加载超时（检查系统登录状态）'));
+            return reject(new Error('编辑页加载超时'));
           }
           setTimeout(waitReady, 200);
         })();
@@ -5784,14 +5834,31 @@ window.__WX_M_COPY = function(){
     });
   }
 
+  /* 先用列表页脚本里抓到的地址，抓到的那个万一不是能复制的那张页（没 setGUID），再退到固定地址重开一次 */
+  function openAddPage() {
+    var list = [addUrl(), FALLBACK_ADD];
+    var uniq = [];
+    list.forEach(function (u) { if (u && uniq.indexOf(u) < 0) uniq.push(u); });
+    return (function attempt(i) {
+      if (i >= uniq.length) return Promise.reject(new Error('复制页加载超时（检查系统登录状态）'));
+      return openFrame(uniq[i], 30000).catch(function () { return attempt(i + 1); });
+    })(0);
+  }
+
   async function copyOne(item, opt) {
     var row = await getRow(item.src);
     if (!row) throw new Error('系统里查不到这个客户订单号');
     var h = await openAddPage();
     var w = h.win, lastMsg = '', lastClose = '';
     try {
-      w.$Z.page.setPageType('_ADD');
-      w.$Z.page.setFormData('saveForm', JSON.parse(JSON.stringify(row)));
+      if (!(await ensureApi(w, 15000))) {
+        try { h.fr.remove(); } catch (e) {}
+        h = await openAddPage();
+        w = h.win;
+        if (!(await ensureApi(w, 25000))) throw new Error('复制页没加载完（setGUID 一直没就绪），重开一次也不行');
+      }
+      callSetPageType(w, '_ADD');
+      callSetFormData(w, 'saveForm', JSON.parse(JSON.stringify(row)));
       w.mini.alert = function (m, a, b) {
         lastMsg = String(m == null ? '' : m);
         var cb = typeof a === 'function' ? a : (typeof b === 'function' ? b : null);
@@ -5804,7 +5871,25 @@ window.__WX_M_COPY = function(){
       };
       w.$Z.page.close = function (a) { lastClose = String(a == null ? '' : a); };
 
-      w.setGUID(JSON.parse(JSON.stringify(row)));
+      var guidOk = false, lastErr = null;
+      for (var attempt = 0; attempt < 3 && !guidOk; attempt++) {
+        try {
+          callSetGUID(w, JSON.parse(JSON.stringify(row)));
+          guidOk = true;
+        } catch (e) {
+          lastErr = e;
+          await sleep(800);
+          await ensureApi(w, 8000);
+        }
+      }
+      if (!guidOk) {
+        var diag = '';
+        try {
+          diag = '（setGUID=' + typeof w.setGUID + '，$Z=' + typeof w.$Z +
+            '，$Z.page.setFormData=' + (w.$Z && w.$Z.page ? typeof w.$Z.page.setFormData : '无') + '）';
+        } catch (e2) {}
+        throw new Error('复制页里 setGUID 调不动' + diag + '：' + (lastErr && lastErr.message ? lastErr.message : lastErr));
+      }
 
       var t0 = Date.now(), tid = '';
       while (Date.now() - t0 < 25000) {
@@ -6197,7 +6282,7 @@ window.__WX_M_COPY = function(){
     addRow('', '');
   }
 
-  window.__LBCOPY__ = { open: open };
+  window.__LBCOPY__ = { open: open, apiReady: apiReady, openAddPage: openAddPage };
   open();
 })();
 };
