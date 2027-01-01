@@ -7571,6 +7571,7 @@ window.__WX_M_AIR = function(){
   /* ---------- 接口 & 颜色口径 ---------- */
   var BAG7 = '/dataQuery/findPageByCallId?id=FIND_TAB_BAG7';
   var WH = '/dataQuery/findPageByCallId?id=FIND_WAREHOUSE_ORDER';
+  var AIRDTL = '/dataQuery/findPageByCallId?id=FIND_TAB_BILL_AIR_FOR_WAREHOUSE';
   var TAPE_COLORS = ['红', '黄', '蓝', '绿', '黑', '白', '紫', '粉', '橙', '灰', '棕'];
   var LABELS = [
     ['电池标 / 带电', /电池|带电/],
@@ -7629,7 +7630,7 @@ window.__WX_M_AIR = function(){
   }
 
   /* ================= 2. 航空主单绑定（粘主单号 → 箱号 + 客户代码） ================= */
-  var airState = { rows: [], codes: {}, byBag: {}, loading: false, custLoaded: false };
+  var airState = { rows: [], codes: {}, byBag: {}, airInfo: {}, loading: false, custLoaded: false };
 
   function buildAir() {
     var btnRun = el('button', 'wx-btn-p', '查询');
@@ -7740,27 +7741,30 @@ window.__WX_M_AIR = function(){
         return [p[0], n, pc];
       }).filter(function (r) { return r[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; });
 
-      /* 清关行 / 目的港：从「快件清单-仓库」带出来的 */
-      function aggBy(key) {
-        var m = {};
-        list.forEach(function (r) {
-          var b = airState.byBag[r.BAG_NO || ''];
-          var v = (b && b[key]) || '(未查到)';
-          if (!m[v]) m[v] = { n: 0, p: 0 };
-          m[v].n++; m[v].p += num(r.PIECE_NUMBER);
-        });
-        return Object.keys(m).map(function (k) { return [k, m[k].n, m[k].p]; }).sort(function (a, b) { return b[1] - a[1]; });
-      }
+      /* 清关行 / 目的港：查「仓操管理 → 主单明细」按航空主单号带出来；只列值，不统计箱数 / 件数 */
+      var arows = [], aseen = {};
+      list.forEach(function (r) {
+        var a = (r.AVIATION_NO || '').trim();
+        var k = a || '(未绑定)';
+        if (aseen[k]) return; aseen[k] = 1;
+        var info = a ? (airState.airInfo || {})[a] : null;
+        arows.push([k,
+          a ? ((info && info.clr) || '(未查到)') : '—',
+          a ? ((info && info.dest) || '(未查到)') : '—']);
+      });
+      arows.sort(function (x, y) {
+        if (x[0] === '(未绑定)') return 1;
+        if (y[0] === '(未绑定)') return -1;
+        return x[0] < y[0] ? -1 : (x[0] > y[0] ? 1 : 0);
+      });
 
       var box3 = el('div');
       box3.appendChild(table(['附加要求 / 标签', '箱数', '件数'], lrows));
-      [['清关行', 'clr'], ['目的港', 'dest']].forEach(function (it) {
-        var h = el('div', 'wx-pt', it[0]);
-        h.style.margin = '14px 0 6px';
-        box3.appendChild(h);
-        box3.appendChild(table([it[0] + '代码 / 名称', '箱数', '件数'], aggBy(it[1])));
-      });
-      tapeWrap.appendChild(panel('③ 这票的附加要求 / 清关行 / 目的港', '标签从外箱要求文字里认；清关行、目的港从「快件清单-仓库」带的',
+      var h3 = el('div', 'wx-pt', '清关行 / 目的港');
+      h3.style.margin = '14px 0 6px';
+      box3.appendChild(h3);
+      box3.appendChild(table(['航空主单号', '清关行', '目的港'], arows));
+      tapeWrap.appendChild(panel('③ 这票的附加要求 / 清关行 / 目的港', '标签从外箱要求文字里认；清关行、目的港查「仓操管理 → 主单明细」，只列值，不统计箱数和件数',
         box3, '34vh'));
     }
 
@@ -8026,9 +8030,7 @@ window.__WX_M_AIR = function(){
             var code = r.CUSTOMER_OUTER_CODE || '(空)';
             if (!codes[code]) codes[code] = { n: 0, kg: 0, bags: {} };
             codes[code].n++; codes[code].kg += num(r.WEIGHT); codes[code].bags[bag] = (codes[code].bags[bag] || 0) + 1;
-            if (!byBag[bag]) byBag[bag] = { customers: {}, count: 0, kg: 0, clr: '', dest: '' };
-            if (!byBag[bag].clr) byBag[bag].clr = r.CLEARANCE_NICK || '';
-            if (!byBag[bag].dest) byBag[bag].dest = r.DESTINATION_PORT || '';
+            if (!byBag[bag]) byBag[bag] = { customers: {}, count: 0, kg: 0 };
             byBag[bag].customers[code] = (byBag[bag].customers[code] || 0) + 1;
             byBag[bag].count++; byBag[bag].kg += num(r.WEIGHT);
           });
@@ -8039,6 +8041,31 @@ window.__WX_M_AIR = function(){
       return { codes: codes, byBag: byBag };
     }
 
+    /* 拿航空主单号去「仓操管理 → 主单明细」查清关行 / 目的港（只取字段，不统计箱数件数） */
+    async function loadAirDetail(rows) {
+      var airs = [], seen = {};
+      rows.forEach(function (r) {
+        var a = (r.AVIATION_NO || '').trim();
+        if (a && !seen[a]) { seen[a] = 1; airs.push(a); }
+      });
+      var info = {};
+      for (var i = 0; i < airs.length; i++) {
+        var code = airs[i];
+        setTip(S.tip, '正在查主单明细里的清关行 / 目的港 第 ' + (i + 1) + ' / ' + airs.length + ' 票（' + code + '）');
+        try {
+          var j = await postForm(AIRDTL, {
+            BILL_CODE: code, CREATE_TIME: '', RETRIEVAL_MAN: '',
+            pageIndex: 0, pageSize: 20, sortField: '', sortOrder: ''
+          });
+          var list = j.data || [];
+          var hit = list.filter(function (x) {
+            return String(x.BILL_CODE || '').trim().toUpperCase() === code.toUpperCase();
+          })[0] || (list.length === 1 ? list[0] : null);
+          if (hit) info[code] = { clr: hit.CLEARANCE_NAME || '', dest: hit.DES_PORT || '' };
+        } catch (err) { /* 单票失败不阻断整次查询 */ }
+      }
+      return info;
+    }
     async function run() {
       if (airState.loading) return;
       var list = parseList();
@@ -8150,12 +8177,13 @@ window.__WX_M_AIR = function(){
 
         airState.rows = out;
         var bags = out.map(function (r) { return r.BAG_NO; }).filter(Boolean);
-        airState.codes = {}; airState.byBag = {}; airState.custLoaded = false;
+        airState.codes = {}; airState.byBag = {}; airState.airInfo = {}; airState.custLoaded = false;
         if (bags.length) {
           var cust = await loadCustomers(bags);
           airState.codes = cust.codes; airState.byBag = cust.byBag;
           airState.custLoaded = Object.keys(cust.codes).length > 0;
         }
+        if (out.length) airState.airInfo = await loadAirDetail(out);
         render();
         var unb = out.filter(function (r) { return Number(r.BL_RECHECK_AVIATION) !== 1; }).length;
         var tickets = 0;
@@ -8229,12 +8257,15 @@ window.__WX_M_AIR = function(){
     document.body.appendChild(buildAir());
   }
 
+  W.__WX_M_AIR = buildAll;
   W.__LBAIR__ = { open: function () { buildAll(); var r = document.getElementById('lb-air-root'); if (r) r.style.display = 'flex'; } };
   W.__WXAIRONLY__ = W.__LBAIR__;
 
   buildAll();
 })();
+
 };
+
 /* 雪糕工具箱 · 三合一菜单外壳（放在三个模块工厂之后执行） */
 (function () {
   var W = window;
