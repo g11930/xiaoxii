@@ -7637,8 +7637,9 @@ window.__WX_M_AIR = function(){
     var btnDet = el('button', 'wx-btn', '导出箱明细');
     var btnCust = el('button', 'wx-btn', '导出客户统计');
     var btnUn = el('button', 'wx-btn', '导出待绑定箱号');
+    var btnRep = el('button', 'wx-btn', '导出主单报表');
     var S = shell('航空主单绑定（粘主单号 → 箱数 + 客户代码）',
-      '粘航空主单号（如 LHR261230C001）点查询：自动取这票下面的所有箱子，再按箱号查出客户代码，给出外箱要求分组和客户统计。箱号也能粘，自动认。', [btnRun, btnDet, btnCust, btnUn]);
+      '粘航空主单号（如 LHR261230C001）点查询：自动取这票下面的所有箱子，再按箱号查出客户代码，给出外箱要求分组和客户统计。箱号也能粘，自动认。', [btnRun, btnDet, btnCust, btnUn, btnRep]);
     S.root.id = 'lb-air-root';
 
     S.bar.appendChild(el('span', 'wx-lab', '按：'));
@@ -7669,6 +7670,7 @@ window.__WX_M_AIR = function(){
     var custWrap = el('div');
     var detWrap = el('div');
     var tripWrap = el('div');
+    var repWrap = el('div');
     var chkWrap = el('div');
     S.body.appendChild(cards);
     S.body.appendChild(navWrap);
@@ -7676,6 +7678,7 @@ window.__WX_M_AIR = function(){
     S.body.appendChild(tapeWrap);
     S.body.appendChild(detWrap);
     S.body.appendChild(tripWrap);
+    S.body.appendChild(repWrap);
     S.body.appendChild(chkWrap);
 
     var COLS = [
@@ -7897,6 +7900,30 @@ window.__WX_M_AIR = function(){
       chkWrap.appendChild(panel('⑧ 现场核对（只看胶带颜色）',
         '填现场报的颜色组合和箱数，和系统按箱算的颜色组合比数量；只给组合和箱数，不列箱', box, '50vh'));
     }
+    /* 主单报表：一票主单一行 —— 主单号 / 目的港 / 清关行 / 外箱要求 */
+    function mainReport() {
+      var m = {}, order = [];
+      airState.rows.forEach(function (r) {
+        var k = (r.AVIATION_NO || '').trim() || '(未绑定)';
+        if (!m[k]) { m[k] = { tapes: [], seen: {} }; order.push(k); }
+        var tx = (r.TAPE_COLOR == null ? '' : String(r.TAPE_COLOR)).trim() || '（未写要求）';
+        if (!m[k].seen[tx]) { m[k].seen[tx] = 1; m[k].tapes.push(tx); }
+      });
+      order.sort(function (x, y) {
+        if (x === '(未绑定)') return 1;
+        if (y === '(未绑定)') return -1;
+        return x < y ? -1 : (x > y ? 1 : 0);
+      });
+      return order.map(function (k) {
+        var unb = (k === '(未绑定)');
+        var info = unb ? null : ((airState.airInfo || {})[k] || null);
+        return [k,
+          unb ? '—' : ((info && info.dest) || '(未查到)'),
+          unb ? '—' : ((info && info.clr) || '(未查到)'),
+          m[k].tapes.join('；')];
+      });
+    }
+
     function render() {
       var list = airState.rows;
       var bags = 0, pcs = 0, kg = 0, bound = 0, conf = 0, airSet = {}, codeSet = {};
@@ -7947,6 +7974,10 @@ window.__WX_M_AIR = function(){
       tripWrap.appendChild(panel('⑦ 按航空主单号汇总', '（未绑定）那行就是还没上主单的箱子',
         table(['航空主单号', '箱数', '件数', '重量(kg)', '已确认箱', '待确认箱'], rows), '18vh'));
 
+      repWrap.innerHTML = '';
+      repWrap.appendChild(panel('⑨ 主单报表（主单号 / 目的港 / 清关行 / 外箱要求）', '一票主单一行；外箱要求按原文去重列出，同票多个写法用「；」隔开',
+        table(['主单号', '目的港', '清关行', '外箱要求'], mainReport()), '24vh'));
+
       syncNav();
     }
 
@@ -7959,7 +7990,7 @@ window.__WX_M_AIR = function(){
         if (p.__setOpen) p.__setOpen(false);
         var tt = p.querySelector('.wx-pt'), nt = p.querySelector('.wx-note');
         var c = el('div', 'wx-navc');
-        c.appendChild(el('b', null, tt ? tt.textContent.replace(/^[①-⑦②\-0-9]+ ?/, '') : ''));
+        c.appendChild(el('b', null, tt ? tt.textContent.replace(/^[①-⑳0-9\-]+ ?/, '') : ''));
         c.appendChild(el('span', null, nt ? nt.textContent : ''));
         c.addEventListener('click', function () {
           var wasOn = p.style.display !== 'none';
@@ -8237,10 +8268,18 @@ window.__WX_M_AIR = function(){
       setTip(S.tip, '已导出待绑定箱号：' + un.length + ' 箱');
     }
 
+    function exportRep() {
+      if (!airState.rows.length) { setTip(S.tip, '先查询', true); return; }
+      var o = [['主单号', '目的港', '清关行', '外箱要求']].concat(mainReport());
+      csv(o, '航空主单报表_' + stamp() + '.csv');
+      setTip(S.tip, '已导出主单报表：' + (o.length - 1) + ' 票主单');
+    }
+
     btnRun.addEventListener('click', run);
     btnDet.addEventListener('click', exportDet);
     btnCust.addEventListener('click', exportCust);
     btnUn.addEventListener('click', exportUn);
+    btnRep.addEventListener('click', exportRep);
     ta.addEventListener('input', function () { cnt.textContent = '已输入 ' + parseList().length + ' 个（已去重）'; });
     selBind.addEventListener('change', function () { if (airState.rows.length) run(); });
 
