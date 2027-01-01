@@ -7886,7 +7886,7 @@ window.__WX_M_AIR = function(){
         var tx = (r.TAPE_COLOR == null ? '' : String(r.TAPE_COLOR)).trim() || '（未写要求）';
         if (!m[k].seen[tx]) { m[k].seen[tx] = 1; m[k].tapes.push(tx); m[k].boxes[tx] = 0; }
         m[k].boxes[tx]++;
-        m[k].total += num(r.PIECE_NUMBER);
+        m[k].total++;
       });
       order.sort(function (x, y) {
         if (x === '(未绑定)') return 1;
@@ -7925,8 +7925,8 @@ window.__WX_M_AIR = function(){
 
     function renderRep() {
       repWrap.innerHTML = '';
-      repWrap.appendChild(panel('主单报表（主单号 / 目的港 / 清关行 / 总件数 / 外箱要求）', '一票主单一行；总件数是这票所有箱子的件数合计；外箱要求按原文去重并带箱数（颜色×箱数），同票多个写法用「；」隔开',
-        table(['主单号', '目的港', '清关行', '总件数', '外箱要求'], mainReport()), '24vh'));
+      repWrap.appendChild(panel('主单报表（主单号 / 目的港 / 清关行 / 总箱数 / 外箱要求）', '一票主单一行；总箱数是这票的箱子总数；外箱要求按原文去重并带箱数（颜色×箱数），同票多个写法用「；」隔开',
+        table(['主单号', '目的港', '清关行', '总箱数', '外箱要求'], mainReport()), '24vh'));
     }
 
     /* 把下面几张表收成一个个小框，点哪个展开哪个 */
@@ -8196,7 +8196,7 @@ window.__WX_M_AIR = function(){
 
     function exportRep() {
       if (!airState.rows.length) { setTip(S.tip, '先查询', true); return; }
-      var o = [['主单号', '目的港', '清关行', '总件数', '外箱要求']].concat(mainReport());
+      var o = [['主单号', '目的港', '清关行', '总箱数', '外箱要求']].concat(mainReport());
       csv(o, '航空主单报表_' + stamp() + '.csv');
       setTip(S.tip, '已导出主单报表：' + (o.length - 1) + ' 票主单');
     }
