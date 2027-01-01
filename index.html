@@ -7877,13 +7877,34 @@ window.__WX_M_AIR = function(){
       chkWrap.appendChild(panel('⑧ 现场核对（只看胶带颜色）',
         '填现场报的颜色组合和箱数，和系统按箱算的颜色组合比数量；只给组合和箱数，不列箱', box, '50vh'));
     }
+    /* 外箱要求整理：去掉「胶带/胶纸」等字样，颜色统一成单字（白色→白、亮黄色→黄），
+       纯颜色组合规整成「白+绿」，这样「白色+绿色胶带」和「白色+绿色」会合并成同一种；
+       带其它要求（如 贴UBI标签）的保留原文意思，只做同样的清理 */
+    function normTape(t) {
+      var raw = (t == null ? '' : String(t)).trim();
+      if (!raw) return '（未写要求）';
+      var s = raw.replace(/＋/g, '+').replace(/\s+/g, '');
+      s = s.replace(/封箱胶带|封箱胶|胶带|胶纸|胶布/g, '');
+      ['红', '黄', '蓝', '绿', '黑', '白', '紫', '粉', '橙', '灰', '棕'].forEach(function (c) {
+        s = s.replace(new RegExp('(荧光|亮|浅|深|暗|淡|透明)?' + c + '色', 'g'), c);
+        s = s.replace(new RegExp('(荧光|亮|浅|深|暗|淡)' + c, 'g'), c);
+      });
+      s = s.replace(/粉红/g, '粉').replace(/桔色|桔黄|橘色|橘黄/g, '橙');
+      var parts = s.split(/[；;，,\/、]+/).filter(Boolean).map(function (seg) {
+        var pure = seg.replace(/[+&＆和与]/g, '');
+        if (pure && /^[红黄蓝绿黑白紫粉橙灰棕]+$/.test(pure)) return pure.split('').join('+');
+        return seg.replace(/[+&＆]/g, '+').replace(/^\+|\+$/g, '');
+      }).filter(Boolean);
+      return parts.join('；') || '（未写要求）';
+    }
+
     /* 主单报表：一票主单一行 —— 主单号 / 目的港 / 清关行 / 外箱要求 */
     function mainReport() {
       var m = {}, order = [];
       airState.rows.forEach(function (r) {
         var k = (r.AVIATION_NO || '').trim() || '(未绑定)';
         if (!m[k]) { m[k] = { tapes: [], seen: {}, boxes: {}, total: 0 }; order.push(k); }
-        var tx = (r.TAPE_COLOR == null ? '' : String(r.TAPE_COLOR)).trim() || '（未写要求）';
+        var tx = normTape(r.TAPE_COLOR);
         if (!m[k].seen[tx]) { m[k].seen[tx] = 1; m[k].tapes.push(tx); m[k].boxes[tx] = 0; }
         m[k].boxes[tx]++;
         m[k].total++;
@@ -7925,7 +7946,7 @@ window.__WX_M_AIR = function(){
 
     function renderRep() {
       repWrap.innerHTML = '';
-      repWrap.appendChild(panel('主单报表（主单号 / 目的港 / 清关行 / 总箱数 / 外箱要求）', '一票主单一行；总箱数是这票的箱子总数；外箱要求按原文去重并带箱数（颜色×箱数），同票多个写法用「；」隔开',
+      repWrap.appendChild(panel('主单报表（主单号 / 目的港 / 清关行 / 总箱数 / 外箱要求）', '一票主单一行；总箱数是这票的箱子总数；外箱要求按颜色整理合并（白色+绿色胶带 和 白色+绿色 算同一种），格式「颜色×箱数」，同票多种用「；」隔开',
         table(['主单号', '目的港', '清关行', '总箱数', '外箱要求'], mainReport()), '24vh'));
     }
 
