@@ -7635,11 +7635,10 @@ window.__WX_M_AIR = function(){
   function buildAir() {
     var btnRun = el('button', 'wx-btn-p', '查询');
     var btnDet = el('button', 'wx-btn', '导出箱明细');
-    var btnCust = el('button', 'wx-btn', '导出客户统计');
     var btnUn = el('button', 'wx-btn', '导出待绑定箱号');
     var btnRep = el('button', 'wx-btn', '导出主单报表');
     var S = shell('航空主单绑定（粘主单号 → 箱数 + 客户代码）',
-      '粘航空主单号（如 LHR261230C001）点查询：自动取这票下面的所有箱子，再按箱号查出客户代码，给出外箱要求分组和客户统计。箱号也能粘，自动认。', [btnRun, btnDet, btnCust, btnUn, btnRep]);
+      '粘航空主单号（如 LHR261230C001）点查询：自动取这票下面的所有箱子，再按箱号查出客户代码，给出外箱要求分组、清关行/目的港和主单报表。箱号也能粘，自动认。', [btnRun, btnDet, btnUn, btnRep]);
     S.root.id = 'lb-air-root';
 
     S.bar.appendChild(el('span', 'wx-lab', '按：'));
@@ -7669,7 +7668,6 @@ window.__WX_M_AIR = function(){
     var tapeWrap = el('div');
     var custWrap = el('div');
     var detWrap = el('div');
-    var tripWrap = el('div');
     var repWrap = el('div');
     var chkWrap = el('div');
     S.body.appendChild(cards);
@@ -7677,7 +7675,6 @@ window.__WX_M_AIR = function(){
     S.body.appendChild(custWrap);
     S.body.appendChild(tapeWrap);
     S.body.appendChild(detWrap);
-    S.body.appendChild(tripWrap);
     S.body.appendChild(repWrap);
     S.body.appendChild(chkWrap);
 
@@ -7775,16 +7772,7 @@ window.__WX_M_AIR = function(){
     /* ---- 客户代码（按箱号查仓库清单） ---- */
     function renderCust(list) {
       custWrap.innerHTML = '';
-      var codes = airState.codes, byBag = airState.byBag;
-      var keys = Object.keys(codes).sort(function (a, b) { return codes[b].n - codes[a].n; });
-      var total = 0;
-      keys.forEach(function (k) { total += codes[k].n; });
-      var crow = keys.map(function (k) {
-        var d = codes[k];
-        return [k, d.n, Object.keys(d.bags).length, r2(d.kg), total ? r2(d.n / total * 100) + '%' : '0%'];
-      });
-      custWrap.appendChild(panel('④ 这票的客户代码统计', '共 ' + keys.length + ' 个客户，' + total + ' 票',
-        table(['客户代码', '票数', '涉及箱数', '重量(kg)', '票数占比'], crow), '30vh'));
+      var byBag = airState.byBag;
 
       var bkeys = Object.keys(byBag).sort();
       var brow = bkeys.map(function (k) {
@@ -7957,22 +7945,6 @@ window.__WX_M_AIR = function(){
       });
       detWrap.appendChild(panel('⑥ 箱号明细', list.length > 200 ? '只显示前 200 箱，完整的点「导出箱明细」' : '',
         table(COLS.map(function (c) { return c[0]; }), shown), '28vh'));
-
-      var tm = {};
-      list.forEach(function (r) {
-        var k = r.AVIATION_NO || '(未绑定)';
-        if (!tm[k]) tm[k] = { n: 0, p: 0, kg: 0, conf: 0 };
-        var d = tm[k];
-        d.n++; d.p += num(r.PIECE_NUMBER); d.kg += num(r.WEIGHT);
-        if (Number(r.BL_CONFIRM) === 1) d.conf++;
-      });
-      var rows = Object.keys(tm).map(function (k) {
-        var d = tm[k];
-        return [k, d.n, d.p, r2(d.kg), d.conf, d.n - d.conf];
-      }).sort(function (a, b) { return b[1] - a[1]; });
-      tripWrap.innerHTML = '';
-      tripWrap.appendChild(panel('⑦ 按航空主单号汇总', '（未绑定）那行就是还没上主单的箱子',
-        table(['航空主单号', '箱数', '件数', '重量(kg)', '已确认箱', '待确认箱'], rows), '18vh'));
 
       repWrap.innerHTML = '';
       repWrap.appendChild(panel('⑨ 主单报表（主单号 / 目的港 / 清关行 / 外箱要求）', '一票主单一行；外箱要求按原文去重列出，同票多个写法用「；」隔开',
@@ -8237,28 +8209,6 @@ window.__WX_M_AIR = function(){
       setTip(S.tip, '已导出箱明细：' + airState.rows.length + ' 箱');
     }
 
-    function exportCust() {
-      if (!airState.custLoaded) { setTip(S.tip, '还没有客户统计，先查询', true); return; }
-      var o = [['客户代码统计', selMode.value === 'auto' ? '（按粘贴的号）' : ''], ['客户代码', '票数', '涉及箱数', '重量(kg)', '箱号分布']];
-      var total = 0;
-      Object.keys(airState.codes).forEach(function (k) { total += airState.codes[k].n; });
-      Object.keys(airState.codes).sort(function (a, b) { return airState.codes[b].n - airState.codes[a].n; }).forEach(function (k) {
-        var d = airState.codes[k];
-        var bagsTxt = Object.keys(d.bags).map(function (b) { return b + '×' + d.bags[b]; }).join(' ');
-        o.push([k, d.n, Object.keys(d.bags).length, r2(d.kg), bagsTxt]);
-      });
-      o.push(['合计', total, '', '', ''], []);
-      o.push(['箱号 × 客户代码'], ['箱号', '客户代码', '票数', '箱内票数合计', '重量(kg)']);
-      Object.keys(airState.byBag).sort().forEach(function (b) {
-        var d = airState.byBag[b];
-        Object.keys(d.customers).sort(function (x, y) { return d.customers[y] - d.customers[x]; }).forEach(function (c) {
-          o.push([b, c, d.customers[c], d.count, r2(d.kg)]);
-        });
-      });
-      csv(o, '航空主单客户统计_' + stamp() + '.csv');
-      setTip(S.tip, '已导出客户统计：' + Object.keys(airState.codes).length + ' 个客户');
-    }
-
     function exportUn() {
       var un = airState.rows.filter(function (r) { return Number(r.BL_RECHECK_AVIATION) !== 1; });
       if (!un.length) { setTip(S.tip, '没有待绑定的箱子', true); return; }
@@ -8277,7 +8227,6 @@ window.__WX_M_AIR = function(){
 
     btnRun.addEventListener('click', run);
     btnDet.addEventListener('click', exportDet);
-    btnCust.addEventListener('click', exportCust);
     btnUn.addEventListener('click', exportUn);
     btnRep.addEventListener('click', exportRep);
     ta.addEventListener('input', function () { cnt.textContent = '已输入 ' + parseList().length + ' 个（已去重）'; });
