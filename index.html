@@ -7882,9 +7882,10 @@ window.__WX_M_AIR = function(){
       var m = {}, order = [];
       airState.rows.forEach(function (r) {
         var k = (r.AVIATION_NO || '').trim() || '(未绑定)';
-        if (!m[k]) { m[k] = { tapes: [], seen: {} }; order.push(k); }
+        if (!m[k]) { m[k] = { tapes: [], seen: {}, pcs: {} }; order.push(k); }
         var tx = (r.TAPE_COLOR == null ? '' : String(r.TAPE_COLOR)).trim() || '（未写要求）';
-        if (!m[k].seen[tx]) { m[k].seen[tx] = 1; m[k].tapes.push(tx); }
+        if (!m[k].seen[tx]) { m[k].seen[tx] = 1; m[k].tapes.push(tx); m[k].pcs[tx] = 0; }
+        m[k].pcs[tx] += num(r.PIECE_NUMBER);
       });
       order.sort(function (x, y) {
         if (x === '(未绑定)') return 1;
@@ -7897,7 +7898,7 @@ window.__WX_M_AIR = function(){
         return [k,
           unb ? '—' : ((info && info.dest) || '(未查到)'),
           unb ? '—' : ((info && info.clr) || '(未查到)'),
-          m[k].tapes.join('；')];
+          m[k].tapes.map(function (tx) { return tx + '×' + m[k].pcs[tx] + '件'; }).join('；')];
       });
     }
 
@@ -7922,7 +7923,7 @@ window.__WX_M_AIR = function(){
 
     function renderRep() {
       repWrap.innerHTML = '';
-      repWrap.appendChild(panel('主单报表（主单号 / 目的港 / 清关行 / 外箱要求）', '一票主单一行；外箱要求按原文去重列出，同票多个写法用「；」隔开',
+      repWrap.appendChild(panel('主单报表（主单号 / 目的港 / 清关行 / 外箱要求）', '一票主单一行；外箱要求按原文去重并带件数（颜色×件数），同票多个写法用「；」隔开',
         table(['主单号', '目的港', '清关行', '外箱要求'], mainReport()), '24vh'));
     }
 
