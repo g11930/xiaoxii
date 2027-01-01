@@ -7556,16 +7556,7 @@ window.__WX_M_AIR = function(){
     tip.style.color = err ? '#b91c1c' : '#64748b';
   }
 
-  function card(parent, label, value, color) {
-    var b = el('div', 'wx-card');
-    b.appendChild(el('div', 'wx-cl', label));
-    var v = el('div', 'wx-cv', String(value));
-    v.style.color = color;
-    b.appendChild(v);
-    parent.appendChild(b);
-  }
 
-  function cardBox() { return el('div', 'wx-cards'); }
 
 
   /* ---------- 接口 & 颜色口径 ---------- */
@@ -7664,18 +7655,16 @@ window.__WX_M_AIR = function(){
     S.bar.appendChild(ta);
 
     var navWrap = el('div', 'wx-nav');
-    var cards = cardBox();
+    var repWrap = el('div');
     var tapeWrap = el('div');
     var custWrap = el('div');
     var detWrap = el('div');
-    var repWrap = el('div');
     var chkWrap = el('div');
-    S.body.appendChild(cards);
     S.body.appendChild(navWrap);
+    S.body.appendChild(repWrap);
     S.body.appendChild(custWrap);
     S.body.appendChild(tapeWrap);
     S.body.appendChild(detWrap);
-    S.body.appendChild(repWrap);
     S.body.appendChild(chkWrap);
 
     var COLS = [
@@ -7914,25 +7903,7 @@ window.__WX_M_AIR = function(){
 
     function render() {
       var list = airState.rows;
-      var bags = 0, pcs = 0, kg = 0, bound = 0, conf = 0, airSet = {}, codeSet = {};
-      list.forEach(function (r) {
-        bags++; pcs += num(r.PIECE_NUMBER); kg += num(r.WEIGHT);
-        if (Number(r.BL_RECHECK_AVIATION) === 1) bound++;
-        if (Number(r.BL_CONFIRM) === 1) conf++;
-        airSet[r.AVIATION_NO || '(未绑定)'] = 1;
-      });
-      var tickets = 0;
-      Object.keys(airState.codes).forEach(function (k) { tickets += airState.codes[k].n; codeSet[k] = 1; });
-
-      cards.innerHTML = '';
-      card(cards, '箱数', bags, '#0f172a');
-      card(cards, '总件数', pcs, '#2563eb');
-      card(cards, '总重量(kg)', r2(kg), '#16a34a');
-      card(cards, '已绑定', bound, '#0ea5e9');
-      card(cards, '待绑定', bags - bound, (bags - bound) ? '#dc2626' : '#16a34a');
-      card(cards, '客户代码数', Object.keys(codeSet).length, '#7c3aed');
-      card(cards, '客户票数', tickets, '#d97706');
-
+      renderRep();
       renderCust(list);
       renderTape(list);
 
@@ -7946,11 +7917,13 @@ window.__WX_M_AIR = function(){
       detWrap.appendChild(panel('⑥ 箱号明细', list.length > 200 ? '只显示前 200 箱，完整的点「导出箱明细」' : '',
         table(COLS.map(function (c) { return c[0]; }), shown), '28vh'));
 
-      repWrap.innerHTML = '';
-      repWrap.appendChild(panel('⑨ 主单报表（主单号 / 目的港 / 清关行 / 外箱要求）', '一票主单一行；外箱要求按原文去重列出，同票多个写法用「；」隔开',
-        table(['主单号', '目的港', '清关行', '外箱要求'], mainReport()), '24vh'));
-
       syncNav();
+    }
+
+    function renderRep() {
+      repWrap.innerHTML = '';
+      repWrap.appendChild(panel('主单报表（主单号 / 目的港 / 清关行 / 外箱要求）', '一票主单一行；外箱要求按原文去重列出，同票多个写法用「；」隔开',
+        table(['主单号', '目的港', '清关行', '外箱要求'], mainReport()), '24vh'));
     }
 
     /* 把下面几张表收成一个个小框，点哪个展开哪个 */
